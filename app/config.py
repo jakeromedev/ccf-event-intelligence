@@ -89,11 +89,7 @@ def configure_app(app, test_config=None):
         SECRET_KEY=os.environ.get("CCF_DASHBOARD_SECRET", "dev-only-change-me"),
         DATABASE_URL=os.environ.get("DATABASE_URL"),
         STAGING_DIR=os.environ.get("CCF_STAGING_DIR", str(default_staging_dir)),
-        MAX_CONTENT_LENGTH=environment_integer(
-            "CCF_MAX_UPLOAD_MB", 32, minimum=1, maximum=1024
-        )
-        * 1024
-        * 1024,
+        MAX_CONTENT_LENGTH=None,
         AUTHENTICATION_DISABLED=environment_flag("CCF_AUTHENTICATION_DISABLED", False),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE=same_site,

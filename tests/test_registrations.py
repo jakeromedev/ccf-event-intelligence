@@ -2207,7 +2207,8 @@ class RegistrationsAuthorizationTests(unittest.TestCase):
             "csrf_token": token,
             "attestation_file": (io.BytesIO(content), "resubmission.csv"),
         }, follow_redirects=True)
-        self.assertIn(b"already verified", repeated.data)
+        self.assertNotIn("Skipped — already verified".encode(), repeated.data)
+        self.assertIn(b"No forms were set to Re-verify in this upload.", repeated.data)
         self.assertEqual("verified", self.client.get(
             f"/events/{self.event_id}/registrations/data"
         ).get_json()["rows"][0]["attestation_status"])
@@ -2242,10 +2243,10 @@ class RegistrationsAuthorizationTests(unittest.TestCase):
             b">Analytics</span>",
             b">Data Quality</span>",
             b">Admin Tables</span>",
-            b">Users</a>",
+            b">Users</span></a>",
         ):
             self.assertNotIn(label, standard_page.data)
-        self.assertIn(b">Imports</a>", standard_page.data)
+        self.assertIn(b">Imports</span></a>", standard_page.data)
         csrf_token = self._csrf_token()
         standard_update = self.client.patch(
             update_url,
@@ -2272,7 +2273,7 @@ class RegistrationsAuthorizationTests(unittest.TestCase):
         page = self.client.get(page_url)
         self.assertEqual(200, page.status_code)
         self.assertIn(('href="{}"'.format(page_url)).encode(), page.data)
-        self.assertIn(b'class="nav-link active"', page.data)
+        self.assertIn(b'class="workspace-link is-current"', page.data)
         self.assertIn(b'data-attestation-save', page.data)
         self.assertIn(b'data-attestation-status', page.data)
         self.assertEqual(200, self.client.get(data_url).status_code)
@@ -2293,7 +2294,7 @@ class RegistrationsAuthorizationTests(unittest.TestCase):
             b">Data Quality</span>",
             b">Imports</span>",
             b">Admin Tables</span>",
-            b">Users</a>",
+            b">Users</span></a>",
         ):
             self.assertNotIn(label, page.data)
 

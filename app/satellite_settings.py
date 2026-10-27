@@ -17,7 +17,6 @@ MAX_HUB_NAME_LENGTH = 160
 MAX_SATELLITE_NAME_LENGTH = 512
 MAX_BULK_INPUT_LENGTH = 100_000
 MAX_BULK_ENTRIES = 1_000
-MAX_DIRECTORY_IMPORT_BYTES = 2 * 1024 * 1024
 MAX_DIRECTORY_IMPORT_ROWS = 10_000
 DIRECTORY_CSV_HEADERS = ("Hub Group Code", "Hub Group", "Hub", "Satellite")
 
@@ -69,8 +68,6 @@ def import_directory_csv(db, content):
     """Validate and merge a directory CSV without modifying existing records."""
     if not content:
         raise SatelliteSettingsValidationError("Choose a non-empty CSV file.")
-    if len(content) > MAX_DIRECTORY_IMPORT_BYTES:
-        raise SatelliteSettingsValidationError("The directory CSV cannot exceed 2 MB.")
     try:
         text = content.decode("utf-8-sig")
     except UnicodeDecodeError:

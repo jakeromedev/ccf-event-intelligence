@@ -590,11 +590,11 @@ class AuthenticationTests(unittest.TestCase):
         page = self.client.get("/admin/users")
         self.assertEqual(200, page.status_code)
         self.assertIn(b"awaiting-user", page.data)
-        self.assertIn(b">Settings</span>", page.data)
+        self.assertIn(b">Admin Tables</span>", page.data)
         self.assertIn(b'aria-controls="application-settings-submenu"', page.data)
         self.assertIn(b'id="application-settings-submenu"', page.data)
-        self.assertIn(b'class="nav-module active expanded"', page.data)
-        self.assertIn(b'class="active" href="/admin/users"', page.data)
+        self.assertIn(b'class="workspace-group is-expanded"', page.data)
+        self.assertIn(b'class="workspace-link is-current" href="/admin/users"', page.data)
         token_match = CSRF_PATTERN.search(page.data)
         self.assertIsNotNone(token_match)
         approved = self.client.post(
@@ -970,7 +970,7 @@ class AuthenticationTests(unittest.TestCase):
         imports_path = "/events/{}/imports".format(event_id)
         page = self.client.get(imports_path)
         self.assertEqual(200, page.status_code)
-        self.assertIn(b">Imports</a>", page.data)
+        self.assertIn(b">Imports</span></a>", page.data)
         self.assertNotIn(b"Administrator approval required", page.data)
         token = self.csrf(imports_path)
 

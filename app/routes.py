@@ -46,7 +46,7 @@ from .admin_tables import (
 )
 from .db import get_db
 from .attestation_resubmissions import (
-    AttestationResubmissionError, MAX_RESUBMISSION_BYTES, import_attestation_resubmissions,
+    AttestationResubmissionError, import_attestation_resubmissions,
 )
 from .import_history import IMPORT_HISTORY_STATUSES, import_history
 from .importer import activate_batch, process_batch, stage_upload_set, store_validation, validate_batch
@@ -74,7 +74,6 @@ from .satellite_datasets import (
     validate_satellite_dataset_form,
 )
 from .satellite_settings import (
-    MAX_DIRECTORY_IMPORT_BYTES,
     SatelliteSettingsValidationError,
     confirm_bulk_hubs,
     confirm_bulk_satellites,
@@ -1069,7 +1068,7 @@ def import_satellite_directory():
         if upload is None or not upload.filename:
             raise SatelliteSettingsValidationError("Choose a CSV file to import.")
         result = import_directory_csv(
-            db, upload.stream.read(MAX_DIRECTORY_IMPORT_BYTES + 1)
+            db, upload.stream.read()
         )
         db.commit()
     except SatelliteSettingsValidationError as exc:
@@ -2017,7 +2016,7 @@ def upload_attestation_resubmissions(event_id):
         if upload is None or not upload.filename:
             raise AttestationResubmissionError("Choose an AF resubmission CSV file.")
         import_id, report = import_attestation_resubmissions(
-            db, event_id, upload.stream.read(MAX_RESUBMISSION_BYTES + 1),
+            db, event_id, upload.stream.read(),
             upload.filename, current_user.id,
         )
         db.commit()

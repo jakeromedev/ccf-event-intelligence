@@ -1,6 +1,7 @@
 import json
 import re
 import unittest
+from flask import template_rendered
 
 from app.db import get_db
 from app.aggregation import participant_transportation_metrics
@@ -64,6 +65,7 @@ class TransportationPageTests(unittest.TestCase):
         self.login()
         token = self.token()
         self.assertIn(b"Manage Transportation", self.client.get(f"/events/{self.event}").data)
+        self.assertIn(b'aria-label="Transportation"', self.client.get(f"/events/{self.event}").data)
         page = self.client.get(self.url)
         self.assertIn(b"5 people in the active import", page.data)
         self.assertIn(b"Bus", page.data)
@@ -82,6 +84,43 @@ class TransportationPageTests(unittest.TestCase):
         self.client.get(self.detail)
         with self.app.app_context():
             self.assertEqual(1, len(transportation_history(get_db(), self.event, self.person)))
+
+    def test_overview_counts_assignments_conflicts_and_prior_manual_changes(self):
+        self.login()
+        token = self.token()
+
+        def context(path):
+            captured = []
+            def receive(sender, template, context, **extra):
+                captured.append(context)
+            with template_rendered.connected_to(receive, self.app):
+                response = self.client.get(path)
+            self.assertEqual(200, response.status_code)
+            return captured[-1]
+
+        original = context(self.url)
+        self.assertEqual(5, original['population'])
+        self.assertEqual({'assigned': 1, 'missing': 4, 'conflicting': 0}, original['overview']['to_mmrc'])
+        self.assertEqual(0, original['overview']['updated'])
+        with self.app.app_context():
+            db = get_db()
+            row = db.execute("SELECT id, source_data_json FROM registrants WHERE batch_id = ? AND registration_code = 'R-1'", (self.batch,)).fetchone()
+            answers = json.loads(row['source_data_json'])
+            answers['Transportation To MMRC'] = 'Carpool'
+            db.execute('UPDATE registrants SET source_data_json = ? WHERE id = ?', (json.dumps(answers), row['id']))
+            db.commit()
+        conflicted = context(self.url + '?q=does-not-match')
+        self.assertEqual(0, conflicted['total'])
+        self.assertEqual({'assigned': 0, 'missing': 4, 'conflicting': 1}, conflicted['overview']['to_mmrc'])
+        self.assertEqual({'assigned': 1, 'missing': 4, 'conflicting': 0}, conflicted['overview']['from_mmrc'])
+        self.client.post(self.detail, json=self.payload({'to_mmrc': 'other'}), headers={'X-CSRFToken': token})
+        changed = context(self.url)
+        self.assertEqual(1, changed['overview']['to_mmrc']['assigned'])
+        self.assertEqual(1, changed['overview']['updated'])
+        self.client.post(self.detail, json=self.payload({'to_mmrc': None}), headers={'X-CSRFToken': token})
+        reset = context(self.url)
+        self.assertEqual(1, reset['overview']['updated'], 'Reset remains a saved manual change in history')
+        self.assertEqual(1, reset['overview']['to_mmrc']['conflicting'])
 
     def test_dashboard_uses_effective_values_and_counts_missing_answers(self):
         self.login()
@@ -196,6 +235,7 @@ class TransportationPageTests(unittest.TestCase):
             self.assertEqual(403, method(self.detail).status_code)
         self.assertEqual(403, other.get(self.url).status_code)
         self.assertNotIn(b"Manage Transportation", other.get(f"/events/{self.event}").data)
+        self.assertNotIn(b'aria-label="Transportation"', other.get(f"/events/{self.event}").data)
 
     def test_unauthenticated_and_public_access_do_not_grant_management(self):
         for path in (self.url, self.detail):

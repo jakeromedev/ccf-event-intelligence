@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+{% from '_page_header.html' import render_application_header %}
+{% block title %}Backup & Restore · {{ app_name }}{% endblock %}
+{% block application_header_page %}{{ render_application_header('Backup & Restore', 'Export and restore database records, excluding user accounts.') }}{% endblock %}
+{% block page_header %}{% endblock %}
+{% block content %}
+<section class="panel backup-panel">
+    <p class="admin-breadcrumb">Administration / Database</p>
+    <h1>Backup & Restore</h1>
+    <p>Current environment: <strong>{{ config.APP_ENV|capitalize }}</strong>. This applies to <strong>all events</strong>.</p>
+    <div class="backup-columns">
+        <section aria-labelledby="export-heading">
+            <h2 id="export-heading">Export SQL backup</h2>
+            <p>Download all database records except the <code>users</code> table, including registrations, imports, assignments, and audit history.</p>
+            <p>The data-only SQL file requires an existing database with the same schema and migration version. Uploaded source files, server configuration, and credentials are not included.</p>
+            <form method="post" action="{{ url_for('backups.export') }}">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <button class="button primary" type="submit">Download SQL backup</button>
+            </form>
+        </section>
+        <section aria-labelledby="restore-heading">
+            <h2 id="restore-heading">Restore from SQL backup</h2>
+            <p><strong>Replaces all non-user database records.</strong> Download a backup of this database first. Pause imports and other editing while restoring.</p>
+            <p>Existing accounts, passwords, and permissions remain unchanged. Referenced user IDs must represent the same people in this database. By default, missing users cause the restore to roll back.</p>
+            <form method="post" action="{{ url_for('backups.restore') }}" enctype="multipart/form-data" data-backup-restore>
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <label for="backup-file">SQL backup file</label>
+                <input id="backup-file" name="dump" type="file" accept=".sql" required aria-describedby="backup-help">
+                <small id="backup-help">Only backups created by this page are accepted. Invalid or incompatible files leave existing data unchanged.</small>
+                <label class="backup-checkbox"><input name="clear_missing_users" type="checkbox" value="yes"> Clear references to user IDs missing from this database</label>
+                <small>Optional for local copies with different accounts. Only missing user references become empty; existing audit names and other record values are preserved. Leave unchecked for an exact data restore.</small>
+                <label for="backup-confirmation">Type RESTORE to replace this database’s records</label>
+                <input id="backup-confirmation" name="confirmation" autocomplete="off" pattern="RESTORE" required>
+                <button class="button primary" type="submit">Restore database records</button>
+                <p role="status" data-backup-status></p>
+            </form>
+        </section>
+    </div>
+</section>
+{% endblock %}
+{% block scripts %}
+{{ super() }}
+<script src="{{ url_for('static', filename='backups.js') }}" defer></script>
+{% endblock %}
+{% block styles %}
+{{ super() }}
+<link rel="stylesheet" href="{{ url_for('static', filename='backups.css') }}">
+{% endblock %}

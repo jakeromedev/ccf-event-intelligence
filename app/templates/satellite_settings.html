@@ -184,7 +184,7 @@
     <form method="post" enctype="multipart/form-data" action="{{ url_for('dashboard.import_satellite_directory') }}" data-settings-form data-directory-import-form>
         {{ request_context() }}
         <p id="satellite-directory-import-description" class="satellite-directory-import-help">Choose a UTF-8 CSV exported from this page. New Hubs and Satellites will be added; existing records will be skipped. Nothing is deleted or overwritten.</p>
-        <label><span>Directory CSV</span><input type="file" name="directory_file" accept=".csv,text/csv" required data-directory-import-file><small>Required columns: Hub Group Code or Hub Group, Hub, and Satellite. Maximum file size: 2 MB.</small></label>
+        <label><span>Directory CSV</span><input type="file" name="directory_file" accept=".csv,text/csv" required data-directory-import-file><small>Required columns: Hub Group Code or Hub Group, Hub, and Satellite.</small></label>
         <footer><button class="button secondary" type="button" data-directory-import-close>Cancel</button><button class="button primary" type="submit" data-loading-label="Importing Directory…">Import Directory</button></footer>
     </form>
 </div>

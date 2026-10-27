@@ -7,96 +7,17 @@
     <title>{% block title %}{{ app_name }}{% endblock %}</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.min.css') }}">
     <link rel="stylesheet" href="{{ url_for('static', filename='app.css', v='20260912-import-operator') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='sidebar.css', v='20261024-settings-state') }}">
     {% block styles %}{% endblock %}
 </head>
 <body>
-    <aside class="sidebar" id="application-sidebar">
-        <a class="brand" href="{{ url_for('dashboard.events') }}" aria-label="{{ app_name }} events">
-            <span class="brand-mark"><img src="{{ url_for('static', filename='b1g-logo-circle.png') }}" alt="" aria-hidden="true"></span>
-            <span class="brand-copy"><strong>{{ app_name }}</strong></span>
-        </a>
-
-        {% if event %}
-            <nav aria-label="Event workspace navigation">
-                {% if dashboard_allowed %}<a class="nav-link {% if request.endpoint == 'dashboard.event_overview' %}active{% endif %}" href="{{ url_for('dashboard.event_overview', event_id=event['id']) }}">{{ icon('overview') }}<span>Dashboard</span></a>{% endif %}
-                {% if analytics_allowed %}<a class="nav-link {% if request.endpoint == 'dashboard.event_analytics_page' %}active{% endif %}" href="{{ url_for('dashboard.event_analytics_page', event_id=event['id']) }}">{{ icon('overview') }}<span>Analytics</span></a>{% endif %}
-                {% if registrations_allowed %}
-                    <a class="nav-link {% if request.endpoint in ('dashboard.event_registrations', 'dashboard.event_registrations_data') %}active{% endif %}" href="{{ url_for('dashboard.event_registrations', event_id=event['id']) }}">{{ icon('registrations') }}<span>Registrations</span></a>
-                {% endif %}
-                {% if satellites_allowed %}<a class="nav-link {% if request.endpoint in ('dashboard.event_satellites', 'dashboard.event_satellite_registrants', 'dashboard.satellite_settings') %}active{% endif %}" href="{{ url_for('dashboard.event_satellites', event_id=event['id']) }}">{{ icon('satellites') }}<span>Satellites</span></a>{% endif %}
-                {% if failed_payments_allowed %}<a class="nav-link {{ 'active' if request.endpoint == 'failed_payments.event_failed_payments' else '' }}" href="{{ url_for('failed_payments.event_failed_payments', event_id=event['id']) }}">{{ icon('warning') }}<span>Failed Payments</span></a>{% endif %}
-                {% if data_quality_allowed or imports_allowed or admin_tables_allowed or user_management_allowed %}
-                    {% set data_quality_active = request.endpoint in ('dashboard.event_quality', 'dashboard.event_quality_issues', 'dashboard.event_curated_registrant_detail', 'dashboard.event_satellite_curation_detail') %}
-                    {% set imports_active = request.endpoint in ('dashboard.event_imports', 'dashboard.validate_import', 'dashboard.process_import', 'dashboard.activate_import', 'dashboard.delete_import') %}
-                    {% set admin_tables_active = request.endpoint in ('dashboard.event_admin_table', 'dashboard.event_admin_table_data', 'dashboard.event_admin_registration_sources') %}
-                    {% set users_active = request.endpoint in ('auth.users', 'auth.approve_user', 'auth.update_user_role', 'auth.update_user_status', 'auth.update_user_username', 'auth.update_user_password') %}
-                    {% set settings_active = data_quality_active or imports_active or admin_tables_active or users_active %}
-                    <div class="nav-module {{ 'active expanded' if settings_active else '' }}" data-nav-group>
-                        <button class="nav-link nav-module-link {{ 'active' if settings_active else '' }}" type="button" aria-expanded="{{ 'true' if settings_active else 'false' }}" aria-controls="settings-submenu" data-nav-group-toggle>
-                            <span class="nav-module-icon">{{ icon('settings', 18) }}</span>
-                            <span>Settings</span>
-                            <span class="nav-module-chevron">{{ icon('chevron-down', 14) }}</span>
-                        </button>
-                        <div class="nav-submenu settings-submenu" id="settings-submenu" aria-label="Settings" aria-hidden="{{ 'false' if settings_active else 'true' }}">
-                            <div class="nav-submenu-inner">
-                                {% if data_quality_allowed %}<a class="{{ 'active' if data_quality_active else '' }}" href="{{ url_for('dashboard.event_quality', event_id=event['id']) }}"><span></span>Data Quality</a>{% endif %}
-                                {% if imports_allowed %}<a class="{{ 'active' if imports_active else '' }}" href="{{ url_for('dashboard.event_imports', event_id=event['id']) }}"><span></span>Imports</a>{% endif %}
-                                {% if admin_tables_allowed %}
-                                    <div class="nav-submenu-section">
-                                        <div class="nav-submenu-section-label">{{ icon('table', 14) }}<span>Admin Tables</span></div>
-                                        <div class="nav-submenu-nested" aria-label="Admin Tables">
-                                            <a class="{{ 'active' if request.view_args and request.view_args.get('dataset') == 'registrants' else '' }}" href="{{ url_for('dashboard.event_admin_table', event_id=event['id'], dataset='registrants') }}"><span></span>Registrants</a>
-                                            <a class="{{ 'active' if request.view_args and request.view_args.get('dataset') == 'tickets' else '' }}" href="{{ url_for('dashboard.event_admin_table', event_id=event['id'], dataset='tickets') }}"><span></span>Generated Tickets</a>
-                                            <a class="{{ 'active' if request.view_args and request.view_args.get('dataset') == 'buyers' else '' }}" href="{{ url_for('dashboard.event_admin_table', event_id=event['id'], dataset='buyers') }}"><span></span>Buyers</a>
-                                        </div>
-                                    </div>
-                                {% endif %}
-                            {% if user_management_allowed %}<a class="{{ 'active' if users_active else '' }}" href="{{ url_for('auth.users') }}"><span></span>Users</a>{% endif %}
-                            </div>
-                        </div>
-                    </div>
-                {% endif %}
-            </nav>
-            <div class="sidebar-spacer"></div>
-            <a class="nav-link back-link" href="{{ url_for('dashboard.events') }}"><span class="back-icon">{{ icon('back', 16) }}</span><span>Back to Events</span></a>
-        {% else %}
-            <nav aria-label="Application navigation">
-                <a class="nav-link {% if request.endpoint == 'dashboard.events' %}active{% endif %}" href="{{ url_for('dashboard.events') }}">{{ icon('events') }}<span>Events</span></a>
-                {% if user_management_allowed %}
-                    {% set users_active = request.endpoint in ('auth.users', 'auth.approve_user', 'auth.update_user_role', 'auth.update_user_status', 'auth.update_user_username', 'auth.update_user_password') %}
-                    <div class="nav-module {{ 'active expanded' if users_active else '' }}" data-nav-group>
-                        <button class="nav-link nav-module-link {{ 'active' if users_active else '' }}" type="button" aria-expanded="{{ 'true' if users_active else 'false' }}" aria-controls="application-settings-submenu" data-nav-group-toggle>
-                            <span class="nav-module-icon">{{ icon('settings', 18) }}</span>
-                            <span>Settings</span>
-                            <span class="nav-module-chevron">{{ icon('chevron-down', 14) }}</span>
-                        </button>
-                        <div class="nav-submenu" id="application-settings-submenu" aria-label="Settings" aria-hidden="{{ 'false' if users_active else 'true' }}">
-                            <div class="nav-submenu-inner">
-                                <a class="{{ 'active' if users_active else '' }}" href="{{ url_for('auth.users') }}"><span></span>Users</a>
-                            </div>
-                        </div>
-                    </div>
-                {% endif %}
-            </nav>
-            <div class="sidebar-spacer"></div>
-            <div class="sidebar-note"><span class="status-dot"></span><p><strong>Event management</strong><small>Create an event to begin.</small></p></div>
-        {% endif %}
-        {% if current_user.is_authenticated %}
-            <div class="sidebar-account">
-                <span class="sidebar-account-icon">{{ icon('person', 16) }}</span>
-                <p><strong>{{ current_user.username }}</strong><small>{{ current_user.role|capitalize }}</small></p>
-                <form method="post" action="{{ url_for('auth.logout') }}">
-                    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-                    <button type="submit">Logout</button>
-                </form>
-            </div>
-        {% endif %}
-    </aside>
+    <script src="{{ url_for('static', filename='sidebar-preference.js', v='20261023') }}"></script>
+    {% include "_sidebar.html" %}
 
     <main class="app-main">
         <header class="application-header">
             <div class="application-header-context">
-                <button class="shell-menu-toggle" type="button" aria-label="Toggle navigation" aria-controls="application-sidebar" aria-expanded="true" data-sidebar-toggle>{{ icon('menu', 20) }}</button>
+                <button class="shell-menu-toggle" type="button" aria-label="Open navigation" aria-controls="application-sidebar" aria-expanded="false" data-sidebar-toggle>{{ icon('menu', 20) }}</button>
                 {% if event %}
                     <a class="event-selector" href="{{ url_for('dashboard.events') }}" title="Switch Event">
                         <strong>{{ event['name'] }}</strong>{{ icon('chevron-down', 15) }}
@@ -128,6 +49,6 @@
     <script src="{{ url_for('static', filename='vendor/sweetalert2/sweetalert2.min.js') }}" defer></script>
     <script src="{{ url_for('static', filename='confirmations.js', v='20260910-swal') }}" defer></script>
     {% block scripts %}{% endblock %}
-    <script src="{{ url_for('static', filename='shell.js', v='20260822-admin-nav-2') }}" defer></script>
+    <script src="{{ url_for('static', filename='shell.js', v='20261024-reference') }}" defer></script>
 </body>
 </html>

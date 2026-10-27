@@ -14,7 +14,6 @@ from .time_utils import utc_now
 from .url_safety import safe_external_url
 
 LINK_HEADER = "Reupload Your Accomplished Attestation Form Here"
-MAX_RESUBMISSION_BYTES = 8 * 1024 * 1024
 MAX_RESUBMISSION_ROWS = 5000
 
 
@@ -40,8 +39,8 @@ def _json(value):
 
 
 def parse_resubmission_csv(content):
-    if not content or len(content) > MAX_RESUBMISSION_BYTES:
-        raise AttestationResubmissionError("Choose a nonempty CSV file no larger than 8 MB.")
+    if not content:
+        raise AttestationResubmissionError("Choose a nonempty CSV file.")
     try:
         reader = csv.DictReader(io.StringIO(content.decode("utf-8-sig")), strict=True)
         headers = reader.fieldnames or []

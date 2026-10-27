@@ -56,7 +56,6 @@
             <ul>
                 <li>All 3 files are required in one upload.</li>
                 <li>Files must belong to the same source Event.</li>
-                <li>Maximum upload request size is {{ max_upload_mb }} MB.</li>
                 <li>Only supported CSV exports are accepted.</li>
                 <li>File type is detected from headers, not filenames.</li>
             </ul>
@@ -76,21 +75,20 @@
     <form method="post" enctype="multipart/form-data" action="{{ url_for('dashboard.upload_attestation_resubmissions', event_id=event.id) }}" class="attestation-resubmission-upload" id="attestation-resubmission-form">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
         <label class="attestation-resubmission-picker" for="attestation-resubmission-file">
-            <span class="attestation-resubmission-file-heading">{{ icon('imports', 24) }}<span><strong>Choose your AF resubmission export</strong><small>CSV file · up to 8 MB · 5,000 rows</small></span></span>
+            <span class="attestation-resubmission-file-heading">{{ icon('imports', 24) }}<span><strong>Choose your AF resubmission export</strong><small>CSV file · 5,000 rows</small></span></span>
             <input id="attestation-resubmission-file" type="file" name="attestation_file" accept=".csv,text/csv" aria-describedby="attestation-resubmission-help" required>
         </label>
         <div class="attestation-resubmission-actions"><small id="attestation-resubmission-help">New form links are marked <strong>Re-verify</strong>.</small><button class="button primary" type="submit">{{ icon('imports', 16) }} Import Resubmitted Forms</button></div>
     </form>
     {% else %}<div class="attestation-resubmission-unavailable">{{ icon('info', 22) }}<div><strong>Upload unavailable</strong><p>An active registration import and permission to import and review attestation forms are required.</p></div></div>{% endif %}
-    <aside class="attestation-resubmission-guide"><h3>What happens after upload</h3><ul><li>Changed forms appear under <strong>Re-verify</strong> in Registration.</li><li>Repeated links are skipped and verified forms stay protected.</li><li>If multiple forms match one registrant, the latest submission is selected. Unmatched rows are listed in the results.</li></ul><details><summary>How registrants are matched</summary><p>Latest uses Updated At, falling back to Created At. If dates are missing or tied, the later CSV row wins. Matches use unique email or mobile details within this Event. Original registration identifiers are used only for exports from the same source Event.</p></details></aside>
+    <aside class="attestation-resubmission-guide"><h3>What happens after upload</h3><ul><li>Changed forms appear under <strong>Re-verify</strong> in Registration.</li><li>Repeated links are skipped and verified forms stay protected.</li><li>If multiple forms match one registrant, the latest submission is selected. The results list shows only forms set to Re-verify.</li></ul><details><summary>How registrants are matched</summary><p>Latest uses Updated At, falling back to Created At. If dates are missing or tied, the later CSV row wins. Matches use unique email or mobile details within this Event. Original registration identifiers are used only for exports from the same source Event.</p></details></aside>
     </div>
     {% if resubmission_report %}
-    {% set reasons = {'updated': 'Re-verify — new form', 'unchanged': 'Skipped — link already imported or unchanged', 'verified_protected': 'Skipped — already verified', 'unmatched': 'Skipped — no matching registrant in this Event', 'ambiguous': 'Skipped — identifiers match different registrants', 'superseded': 'Superseded — a newer form was selected', 'conflicting_links': 'Skipped — multiple different links for the same registrant', 'missing_or_invalid_link': 'Skipped — missing or invalid form link'} %}
     <section class="attestation-resubmission-results" aria-labelledby="attestation-results-title">
     <header><div><h3 id="attestation-results-title">Import results</h3><p>{{ resubmission_report.filename }}</p></div><a class="button secondary compact" href="{{ url_for('dashboard.event_registrations', event_id=event.id) }}">Review in Registration {{ icon('arrow', 14) }}</a></header>
     <div class="attestation-resubmission-totals"><div><span>Rows processed</span><strong>{{ resubmission_report.total|number }}</strong></div><div class="is-ready"><span>Forms set to Re-verify</span><strong>{{ resubmission_report.counts.get('updated', 0)|number }}</strong></div><div><span>Rows skipped</span><strong>{{ (resubmission_report.total - resubmission_report.counts.get('updated', 0))|number }}</strong></div></div>
     <div class="table-wrap attestation-resubmission-table" tabindex="0" role="region" aria-label="Attestation import results"><table><thead><tr><th>CSV row</th><th>Registrant</th><th>Resubmission code</th><th>Result</th></tr></thead><tbody>
-        {% for row in resubmission_report.rows %}<tr><td>{{ row.row }}</td><td><strong>{{ row.name or 'Not provided' }}</strong></td><td>{{ row.registration_code }}</td><td><span class="attestation-resubmission-result {{ 'is-ready' if row.status == 'updated' else 'is-review' if row.status in ('unmatched', 'ambiguous', 'conflicting_links', 'missing_or_invalid_link') else '' }}">{{ reasons.get(row.status, row.status) }}</span></td></tr>{% endfor %}
+        {% for row in resubmission_report.rows if row.status == "updated" %}<tr><td>{{ row.row }}</td><td><strong>{{ row.name or 'Not provided' }}</strong></td><td>{{ row.registration_code }}</td><td><span class="attestation-resubmission-result is-ready">Re-verify — new form</span></td></tr>{% else %}<tr><td colspan="4">No forms were set to Re-verify in this upload.</td></tr>{% endfor %}
     </tbody></table></div>
     </section>
     {% endif %}

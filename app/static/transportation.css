@@ -1,53 +1,119 @@
-.transportation-page { padding: 24px; margin-bottom: 24px; }
-.transportation-history-entry { padding: 20px 0; border-top: 1px solid var(--b1g-border); overflow-wrap: anywhere; }
-.transportation-history-entry h2 { font-size: 18px; }
-.transportation-history-reason { white-space: pre-wrap; }
-.transportation-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 20px; }
-.transportation-heading h1 { margin: 5px 0 10px; font-size: 26px; color: var(--b1g-red-dark); }
-.transportation-heading p { max-width: 660px; }
+.transportation-page { padding: 20px; margin-bottom: 24px; min-width: 0; }
+.transportation-page [hidden], .transportation-dialog [hidden] { display: none !important; }
+.transportation-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; }
+.transportation-heading .eyebrow, .transportation-dialog .eyebrow { margin: 0 0 4px; font-size: 10px; }
+.transportation-heading h1 { margin: 0 0 5px; font-size: 24px; line-height: 1.25; color: var(--b1g-burgundy); }
+.transportation-heading p { margin: 0; color: #675d57; font-size: 12px; line-height: 1.5; }
 .transportation-heading > a { flex-shrink: 0; }
-.transportation-filters { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; padding: 20px 0; margin-top: 14px; border-top: 1px solid var(--b1g-border); }
-.transportation-filters label { display: grid; gap: 6px; font-size: 12px; font-weight: 600; }
-.transportation-filters .transportation-search { flex: 1 1 280px; }
-.transportation-filters input, .transportation-filters select, .transportation-dialog select, .transportation-dialog textarea { width: 100%; min-height: 42px; padding: 10px; border: 1px solid #c9c9c9; border-radius: 7px; background: #fff; font: inherit; color: #242424; }
-.transportation-result-summary { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin: 10px 0 16px; font-size: 13px; }
-.transportation-result-summary span, .transportation-table small, .transportation-trip small { color: #666; }
-.transportation-table-wrap { overflow-x: auto; }
-.transportation-table { width: 100%; border-collapse: collapse; min-width: 850px; }
-.transportation-table th { text-align: left; padding: 12px; background: #f5f2ee; font-size: 12px; }
-.transportation-table td { padding: 16px 12px; border-bottom: 1px solid var(--b1g-border); font-size: 13px; vertical-align: top; max-width: 300px; overflow-wrap: anywhere; }
-.transportation-table strong, .transportation-table small { display: block; margin-bottom: 5px; }
-.transportation-source { display: inline-block; border-radius: 5px; background: #f1f1f1; padding: 4px 7px; font-size: 11px; }
-.transportation-source.is-manual { color: #7e271d; background: #fcece5; }
-.transportation-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
+.transportation-page .button, .transportation-dialog .button { min-height: 38px; padding: 8px 12px; font-size: 12px; }
+.transportation-overview { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0 0 16px; padding: 14px 0; border-block: 1px solid var(--b1g-border); }
+.transportation-overview > div { padding: 0 16px; border-left: 1px solid var(--b1g-border); }
+.transportation-overview > div:first-child { border-left: 0; padding-left: 0; }
+.transportation-overview dt { font-size: 11px; font-weight: 600; color: #675d57; }
+.transportation-overview dd { margin: 3px 0; font-size: 23px; line-height: 1.3; font-weight: 700; color: var(--b1g-burgundy); font-variant-numeric: tabular-nums; }
+.transportation-overview dd span { font-size: 12px; color: #675d57; font-weight: 400; }
+.transportation-overview small { margin-top: 3px; font-size: 10px; font-weight: 400; line-height: 1.5; color: #675d57; display: block; }
+.transportation-filters { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(115px, 1fr) minmax(150px, 1.2fr) minmax(130px, 1fr) 66px auto; align-items: end; gap: 10px; }
+.transportation-filters label { display: grid; gap: 5px; min-width: 0; color: #514740; font-size: 11px; font-weight: 600; }
+.transportation-filters input, .transportation-filters select, .transportation-dialog select, .transportation-dialog textarea { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #cbbeb2; border-radius: 6px; background: #fff; font: inherit; color: #322b27; }
+.transportation-filters > a { font-size: 12px; align-self: center; color: var(--b1g-red); }
+.transportation-search-input { position: relative; display: flex; align-items: center; }
+.transportation-search-input > .icon { position: absolute; left: 10px; color: #75665e; pointer-events: none; }
+.transportation-search-input input { padding-left: 34px; padding-right: 36px; font-weight: 400; }
+.transportation-search-input input::-webkit-search-cancel-button { display: none; }
+.transportation-search-input button { display: grid; place-items: center; position: absolute; right: 1px; top: 1px; bottom: 1px; width: 34px; border: 0; border-radius: 5px; background: transparent; color: #675d57; cursor: pointer; }
+.transportation-search-input button:hover { background: #f5eee7; }
+.transportation-filter-tags { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding-top: 10px; font-size: 11px; color: #675d57; }
+.transportation-filter-tags span:not(:first-child) { background: #f7eee2; color: #61463b; padding: 3px 7px; border-radius: 4px; overflow-wrap: anywhere; max-width: 100%; }
+.transportation-result-summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; margin: 18px 0 10px; font-size: 12px; }
+.transportation-result-summary > strong { display: flex; align-items: baseline; gap: 10px; }
+.transportation-result-summary small, .transportation-result-summary > span { color: #675d57; font-size: 11px; font-weight: 400; }
+.transportation-table-wrap { overflow-x: auto; border: 1px solid #eadfd4; border-radius: 8px; max-width: 100%; }
+.transportation-table { width: 100%; border-collapse: collapse; min-width: 850px; table-layout: fixed; }
+.transportation-table th { text-align: left; padding: 10px 12px; background: #faf5ee; font-size: 11px; color: #584a41; font-weight: 650; }
+.transportation-table th:nth-child(1) { width: 25%; }
+.transportation-table th:nth-child(2) { width: 14%; }
+.transportation-table th:nth-child(3), .transportation-table th:nth-child(4) { width: 16%; }
+.transportation-table th:nth-child(5) { width: 17%; }
+.transportation-table th:nth-child(6) { width: 12%; }
+.transportation-table td { padding: 11px 12px; border-top: 1px solid #eee7e0; font-size: 12px; vertical-align: middle; overflow-wrap: anywhere; line-height: 1.5; }
+.transportation-table tbody tr:hover { background: #fffbf5; }
+.transportation-table strong, .transportation-table small { display: block; }
+.transportation-table strong { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+.transportation-table small { color: #675d57; font-size: 11px; font-weight: 400; }
+.transportation-table .transportation-person-cell > strong { font-size: 13px; color: #38251e; }
+.transportation-table .transportation-code { margin-top: 3px; font-size: 10px; color: #746a62; }
+.transportation-muted { color: #746a62; font-weight: 400 !important; }
+.transportation-source { display: inline-block; border-radius: 4px; background: #efefed; color: #565651; padding: 2px 6px; font-size: 10px; line-height: 1.6; }
+.transportation-source.is-manual { color: #781e27; background: #f8e9e9; }
+.transportation-update { font-size: 11px !important; }
+.transportation-update small { margin-top: 3px; }
+.transportation-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.transportation-row-actions .button { min-height: 32px; padding: 5px 10px; font-size: 11px; border-color: #decfc2; color: var(--b1g-burgundy); }
+.transportation-row-actions a { display: inline-flex; align-items: center; min-height: 32px; font-size: 11px; color: #715a50; text-decoration: underline; text-underline-offset: 3px; }
+.transportation-pagination { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 14px; font-size: 12px; color: #675d57; }
 .transportation-pagination nav { display: flex; gap: 8px; }
-.transportation-empty { text-align: center; padding: 45px 16px; }
-.transportation-empty h2 { font-size: 20px; }
-.transportation-dialog { width: min(720px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); padding: 24px; border: 1px solid var(--b1g-border); border-radius: 14px; color: #242424; overflow-y: auto; box-shadow: 0 20px 80px #0004; }
-.transportation-dialog::backdrop { background: #0007; }
-.transportation-dialog [hidden] { display: none !important; }
+.transportation-empty { text-align: center; padding: 32px 16px; background: #fffbf6; border-radius: 8px; color: #675d57; }
+.transportation-empty h2 { font-size: 18px; color: #48382e; }
+.transportation-empty p { font-size: 12px; }
+.transportation-dialog { width: min(650px, calc(100vw - 24px)); max-height: calc(100dvh - 32px); box-sizing: border-box; padding: 20px; border: 1px solid var(--b1g-border); border-radius: 12px; color: #322b27; overflow-y: auto; box-shadow: 0 20px 70px #20060640; }
+.transportation-dialog::backdrop { background: #20080880; }
 .transportation-dialog header, .transportation-dialog footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.transportation-dialog h2 { margin: 6px 0; font-size: 23px; }
-.transportation-dialog footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 24px; }
+.transportation-dialog h2 { margin: 3px 0; font-size: 21px; color: var(--b1g-burgundy); }
+.transportation-dialog footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid #eadfd4; }
+.transportation-person-details { padding: 12px 0; border-bottom: 1px solid #eadfd4; overflow-wrap: anywhere; }
+.transportation-person-details strong { font-size: 14px; }
+.transportation-person-details p { margin: 4px 0 0; font-size: 12px; color: #675d57; }
 .transportation-dialog fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.transportation-trip-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.transportation-trip { background: #f8f6f3; border: 1px solid var(--b1g-border); padding: 16px; border-radius: 8px; }
-.transportation-trip label { font-weight: 700; }
-.transportation-trip p { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; min-height: 36px; }
-.transportation-trip small { display: block; margin-top: 8px; line-height: 1.5; }
-.transportation-reason { display: block; margin-top: 20px; font-weight: 600; }
-.transportation-reason span { font-weight: 400; color: #666; }
-.transportation-dialog textarea { display: block; margin-top: 8px; resize: vertical; }
-.transportation-error { background: #fff0ec; color: #8d231a; padding: 12px; border-radius: 7px; }
-.transportation-notice { color: #555; font-size: 13px; }
-.transportation-dialog button:disabled { opacity: .55; cursor: not-allowed; }
-.transportation-dialog :focus-visible, .transportation-page :focus-visible { outline: 3px solid #397c91; outline-offset: 3px; }
+.transportation-trip-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.transportation-trip { min-width: 0; padding: 14px; background: #fffbf6; border: 1px solid #eadfd4; border-radius: 8px; }
+.transportation-trip label { display: block; font-weight: 700; font-size: 13px; }
+.transportation-trip label small { display: block; margin: 3px 0 0; font-weight: 400; font-size: 11px; color: #675d57; }
+.transportation-trip p { font-size: 12px; line-height: 1.5; overflow-wrap: anywhere; margin: 8px 0; }
+.transportation-trip details { margin: 8px 0 12px; font-size: 11px; color: #675d57; }
+.transportation-trip summary, .transportation-history-evidence summary { cursor: pointer; }
+.transportation-trip select { font-size: 12px; }
+.transportation-trip > small { display: block; margin-top: 8px; line-height: 1.5; font-size: 10px; color: #675d57; }
+.transportation-reason { display: block; margin-top: 14px; font-size: 12px; font-weight: 600; }
+.transportation-reason span { color: #675d57; font-weight: 400; }
+.transportation-dialog textarea { display: block; margin-top: 6px; resize: vertical; font-size: 12px; }
+.transportation-error, .transportation-discard { background: #fff0ec; color: #7d261c; padding: 12px; border-radius: 7px; font-size: 12px; }
+.transportation-discard { margin-top: 12px; }
+.transportation-discard p { margin-top: 0; font-weight: 600; }
+.transportation-notice { color: #675d57; font-size: 12px; min-height: 18px; }
+.transportation-feedback { color: #285437; background: #edf6ef; padding: 10px 12px; border-radius: 6px; font-size: 12px; }
+.transportation-page button:disabled, .transportation-dialog button:disabled { opacity: .55; cursor: not-allowed; }
+.transportation-dialog :focus-visible, .transportation-page :focus-visible { outline: 2px solid var(--b1g-burgundy); outline-offset: 2px; }
+.transportation-history-entry { display: grid; grid-template-columns: 185px minmax(0, 1fr); gap: 20px; padding: 18px 0; border-top: 1px solid #eadfd4; overflow-wrap: anywhere; }
+.transportation-history-meta strong, .transportation-history-meta span { display: block; font-size: 11px; line-height: 1.6; }
+.transportation-history-meta span { color: #675d57; margin-top: 3px; }
+.transportation-history-change h2 { margin: 0 0 10px; font-size: 13px; }
+.transportation-history-change h2 > span { display: inline-block; margin-left: 8px; font-size: 11px; font-weight: 400; color: #675d57; }
+.transportation-history-values { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.transportation-history-values strong { display: block; font-size: 12px; margin-bottom: 4px; }
+.transportation-history-arrow { color: #8b7465; }
+.transportation-history-reason { white-space: pre-wrap; font-size: 12px; margin: 10px 0; color: #675d57; }
+.transportation-history-evidence { font-size: 11px; color: #675d57; }
+@media (max-width: 1250px) {
+    .transportation-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    .transportation-search { grid-column: span 2; }
+}
 @media (max-width: 700px) {
     .transportation-page { padding: 16px; }
-    .transportation-heading { flex-direction: column; }
-    .transportation-filters label { flex: 1 1 140px; }
+    .transportation-heading { align-items: flex-start; flex-direction: column; gap: 10px; }
+    .transportation-heading h1 { font-size: 22px; }
+    .transportation-overview { grid-template-columns: 1fr 1fr; gap: 14px 0; }
+    .transportation-overview > div:nth-child(3) { border-left: 0; padding-left: 0; }
+    .transportation-filters { grid-template-columns: 1fr 1fr; }
+    .transportation-search { grid-column: 1 / -1; }
     .transportation-trip-fields { grid-template-columns: 1fr; }
-    .transportation-dialog { padding: 18px; }
-    .transportation-dialog footer { justify-content: stretch; }
-    .transportation-dialog footer button { flex: 1 1 auto; }
+    .transportation-dialog { padding: 16px; }
+    .transportation-dialog footer .button { flex: 1 1 auto; }
+    .transportation-row-actions .button, .transportation-row-actions a { min-height: 44px; }
+    .transportation-history-entry { grid-template-columns: 1fr; gap: 8px; }
+    .transportation-filters input, .transportation-filters select, .transportation-dialog select, .transportation-dialog textarea { min-height: 44px; font-size: 16px; }
+}
+@media (max-width: 420px) {
+    .transportation-filters { grid-template-columns: 1fr; }
+    .transportation-history-values { gap: 8px; }
 }

@@ -135,6 +135,15 @@ def manage(event_id):
         abort(400, "Invalid page size.")
     rows = transportation_roster(get_db(), event_id, batch["id"] if batch else None)
     population = len(rows)
+    # Presentation-only totals from the roster already loaded for this page.
+    overview = {
+        trip: {
+            "assigned": sum(row["trips"][trip]["mode"] not in ("unreported", "conflicting") for row in rows),
+            "missing": sum(row["trips"][trip]["mode"] == "unreported" for row in rows),
+            "conflicting": sum(row["trips"][trip]["mode"] == "conflicting" for row in rows),
+        } for trip in DIRECTIONS
+    }
+    overview["updated"] = sum(row["updated_at"] is not None for row in rows)
     directions = DIRECTIONS if direction == "all" else (direction,)
     rows = [row for row in rows if (
         not query or query.casefold() in " ".join(row[key] for key in ("name", "email", "codes", "satellite")).casefold()
@@ -150,7 +159,7 @@ def manage(event_id):
     return render_template(
         "transportation.html", event=event, active_batch=batch,
         rows=rows[(page - 1) * per_page:page * per_page], population=population, total=total,
-        page=page, pages=pages, query=query, direction=direction, mode=mode, source=source,
+        page=page, pages=pages, query=query, direction=direction, mode=mode, source=source, overview=overview,
         per_page=per_page, mode_labels=MODE_LABELS, trip_labels=TRIP_LABELS,
         previous_url=url_for("transportation.manage", event_id=event_id, page=page-1, **params) if page > 1 else None,
         next_url=url_for("transportation.manage", event_id=event_id, page=page+1, **params) if page < pages else None,

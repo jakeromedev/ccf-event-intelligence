@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "_page_header.html" import render_application_header %}
 {% block title %}Transportation History · {{ app_name }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261023-3') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261023-ui') }}">{% endblock %}
 {% block application_header_page %}{{ render_application_header('Transportation History', 'Review changes to travel arrangements.') }}{% endblock %}
 {% block page_header %}{% endblock %}
 {% block content %}
@@ -14,16 +14,18 @@
     </header>
     {% for entry in entries %}
     <article class="transportation-history-entry">
-        <h2>{{ trip_labels[entry.direction] }} · {{ 'Reset to imported value' if entry.action == 'reset' else 'Mode updated' }}</h2>
-        <p>{{ entry.display_time }} · By {{ entry.changed_by_username }}</p>
-        <div class="transportation-trip-fields">
+        <div class="transportation-history-meta"><strong>{{ entry.display_time }}</strong><span>By {{ entry.changed_by_username }}</span></div>
+        <div class="transportation-history-change">
+        <h2>{{ trip_labels[entry.direction] }} <span>{{ 'Reset to imported value' if entry.action == 'reset' else 'Mode updated' }}</span></h2>
+        <div class="transportation-history-values">
         {% for label, value in [('Before', entry.previous_value), ('After', entry.new_value)] %}
-            <div class="transportation-trip"><strong>{{ label }}: {{ mode_labels[value.mode] }}</strong>
-            <p>{{ 'Manual override' if value.source == 'manual' else 'Imported' }}</p>
-            <small>Imported answers at the time: {{ value.imported_values|join(' / ') or 'Not reported' }}</small></div>
+            <div><strong>{{ label }}: {{ mode_labels[value.mode] }}</strong><span class="transportation-source {{ 'is-manual' if value.source == 'manual' else '' }}">{{ 'Manual override' if value.source == 'manual' else 'Imported' }}</span></div>
+            {% if loop.first %}<span class="transportation-history-arrow" aria-hidden="true">→</span>{% endif %}
         {% endfor %}
         </div>
         <p class="transportation-history-reason"><strong>Reason:</strong> {{ entry.reason or 'No reason provided' }}</p>
+        <details class="transportation-history-evidence"><summary>Imported evidence at the time</summary>{% for label, value in [('Before', entry.previous_value), ('After', entry.new_value)] %}<p><strong>{{ label }}:</strong> {{ value.imported_values|join(' / ') or 'Not reported' }}</p>{% endfor %}</details>
+        </div>
     </article>
     {% else %}<div class="transportation-empty"><h2>No transportation updates yet</h2><p>Saved changes will appear here.</p></div>{% endfor %}
     <nav class="transportation-pagination" aria-label="Transportation history pages">

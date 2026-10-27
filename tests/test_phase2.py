@@ -19,6 +19,22 @@ from app.time_utils import as_manila_time, format_operational_datetime, utc_now
 
 
 class ProductionConfigurationTests(unittest.TestCase):
+    def test_upload_above_former_limit_is_accepted(self):
+        app = Flask(__name__)
+        with patch.dict("os.environ", {"CCF_MAX_UPLOAD_MB": "1"}):
+            configure_app(app, {"TESTING": True})
+
+        @app.post("/upload")
+        def upload():
+            return {"bytes": len(request.files["file"].read())}
+
+        size = 33 * 1024 * 1024
+        response = app.test_client().post(
+            "/upload", data={"file": (io.BytesIO(b"x" * size), "large.csv")}
+        )
+        self.assertEqual(200, response.status_code)
+        self.assertEqual(size, response.json["bytes"])
+
     def test_production_requires_a_non_placeholder_secret(self):
         app = Flask(__name__)
         with patch.dict(

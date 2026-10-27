@@ -44,6 +44,8 @@ def create_app(test_config=None):
     app.register_blueprint(failed_payments_bp)
     from .transportation_pages import bp as transportation_bp
     app.register_blueprint(transportation_bp)
+    from .backup_pages import bp as backups_bp
+    app.register_blueprint(backups_bp)
 
     if app.config["REQUIRE_SCHEMA_CURRENT"]:
         from .db import check_database_readiness
@@ -67,7 +69,6 @@ def create_app(test_config=None):
             "app_name": app.config["APP_NAME"],
             "admin_tables_allowed": can_access_admin_tables(),
             "registrations_allowed": can_access_registrations(),
-            "max_upload_mb": app.config["MAX_CONTENT_LENGTH"] // (1024 * 1024),
         }
 
     @app.errorhandler(Exception)

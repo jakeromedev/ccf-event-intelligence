@@ -1,0 +1,83 @@
+{% from '_icons.html' import icon %}
+{% macro destination(label, glyph, href, selected=false) %}
+<a class="workspace-link{{ ' is-current' if selected else '' }}" href="{{ href }}" aria-label="{{ label }}" data-tooltip="{{ label }}" {% if selected %}aria-current="page"{% endif %}>{{ icon(glyph, 20) }}<span class="workspace-nav-label">{{ label }}</span></a>
+{% endmacro %}
+{% macro group(label, glyph, id, expanded=false, root=false) %}
+<div class="workspace-group{{ ' is-expanded' if expanded else '' }}" data-nav-group {% if root %}data-nav-root{% endif %}>
+    <button class="workspace-link workspace-group-toggle" type="button" aria-label="{{ label }}" data-tooltip="{{ label }}" aria-expanded="{{ 'true' if expanded else 'false' }}" aria-controls="{{ id }}" data-nav-group-toggle>{{ icon(glyph, 20) }}<span class="workspace-nav-label">{{ label }}</span><span class="workspace-chevron">{{ icon('chevron-down', 16) }}</span></button>
+    <div class="workspace-submenu" id="{{ id }}" {% if not expanded %}hidden{% endif %}>
+        {{ caller() }}
+    </div>
+</div>
+{% endmacro %}
+{% set users_active = request.endpoint in ('auth.users', 'auth.approve_user', 'auth.update_user_role', 'auth.update_user_status', 'auth.update_user_username', 'auth.update_user_password') %}
+<aside class="workspace-sidebar" id="application-sidebar" aria-label="Application navigation">
+    <header class="workspace-brand-row">
+        <a class="workspace-brand" href="{{ url_for('dashboard.events') }}" aria-label="{{ app_name }} events"><img src="{{ url_for('static', filename='b1g-logo-circle.png') }}" alt="" width="36" height="36"><span class="workspace-nav-label"><strong>B1G Admin</strong><small>Internal System</small></span></a>
+        <button class="workspace-control" type="button" data-sidebar-collapse aria-label="Collapse sidebar" title="Collapse sidebar" aria-controls="application-sidebar" aria-expanded="true">{{ icon('back', 18) }}</button>
+        <button class="workspace-control workspace-close" type="button" data-sidebar-close aria-label="Close navigation">{{ icon('close', 20) }}</button>
+    </header>
+    <nav class="workspace-navigation" aria-label="{{ 'Event workspace' if event else 'Application' }}">
+    {% if event %}
+        {% if dashboard_allowed or analytics_allowed or registrations_allowed or satellites_allowed or failed_payments_allowed or transportation_allowed %}<section class="workspace-section" aria-label="Main"><h2>Main</h2>
+        {% if dashboard_allowed %}{{ destination('Dashboard', 'overview', url_for('dashboard.event_overview', event_id=event.id), request.endpoint == 'dashboard.event_overview') }}{% endif %}
+        {% if analytics_allowed %}{{ destination('Analytics', 'chart', url_for('dashboard.event_analytics_page', event_id=event.id), request.endpoint == 'dashboard.event_analytics_page') }}{% endif %}
+        {% if registrations_allowed %}{{ destination('Registrations', 'registrations', url_for('dashboard.event_registrations', event_id=event.id), request.endpoint in ('dashboard.event_registrations', 'dashboard.event_registrations_data')) }}{% endif %}
+        {% if satellites_allowed %}{{ destination('Satellites', 'satellites', url_for('dashboard.event_satellites', event_id=event.id), request.endpoint in ('dashboard.event_satellites', 'dashboard.event_satellite_registrants', 'dashboard.satellite_settings')) }}{% endif %}
+        {% if transportation_allowed %}{{ destination('Transportation', 'bus', url_for('transportation.manage', event_id=event.id), request.endpoint in ('transportation.manage', 'transportation.participant', 'transportation.history')) }}{% endif %}
+        {% if failed_payments_allowed %}{{ destination('Failed Payments', 'warning', url_for('failed_payments.event_failed_payments', event_id=event.id), request.endpoint == 'failed_payments.event_failed_payments') }}{% endif %}
+        </section>{% endif %}
+        {% if data_quality_allowed or imports_allowed or admin_tables_allowed or user_management_allowed %}
+        {% set quality_active = request.endpoint in ('dashboard.event_quality', 'dashboard.event_quality_issues', 'dashboard.event_curated_registrant_detail', 'dashboard.event_satellite_curation_detail') %}
+        {% set imports_active = request.endpoint in ('dashboard.event_imports', 'dashboard.validate_import', 'dashboard.process_import', 'dashboard.activate_import', 'dashboard.delete_import') %}
+        {% set tables_active = request.endpoint in ('dashboard.event_admin_table', 'dashboard.event_admin_table_data', 'dashboard.event_admin_registration_sources') %}
+        <section class="workspace-section" aria-label="Management"><h2>Management</h2>
+        {% if data_quality_allowed or imports_allowed %}
+        {% call group('Settings', 'settings', 'settings-submenu', quality_active or imports_active, true) %}
+            <p class="workspace-flyout-title">Settings</p>
+            {% if data_quality_allowed %}{{ destination('Data Quality', 'quality', url_for('dashboard.event_quality', event_id=event.id), quality_active) }}{% endif %}
+            {% if imports_allowed %}{{ destination('Imports', 'imports', url_for('dashboard.event_imports', event_id=event.id), imports_active) }}{% endif %}
+            {% if current_user.is_authenticated and current_user.is_admin %}{{ destination('Backup & Restore', 'imports', url_for('backups.index'), request.endpoint == 'backups.index') }}{% endif %}
+        {% endcall %}
+        {% endif %}
+            {% if admin_tables_allowed or user_management_allowed %}
+            {% call group('Admin Tables', 'table', 'admin-tables-submenu', tables_active or users_active, true) %}
+                <p class="workspace-flyout-title">Admin Tables</p>
+                {% if admin_tables_allowed %}
+                {% for dataset, label, glyph in [('registrants', 'Registrants', 'person'), ('tickets', 'Generated Tickets', 'ticket'), ('buyers', 'Buyers', 'users')] %}
+                {{ destination(label, glyph, url_for('dashboard.event_admin_table', event_id=event.id, dataset=dataset), tables_active and request.view_args.get('dataset', 'registrants') == dataset) }}
+                {% endfor %}
+                {% endif %}
+                {% if user_management_allowed %}{{ destination('Users', 'users', url_for('auth.users'), users_active) }}{% endif %}
+            {% endcall %}
+            {% endif %}
+        </section>{% endif %}
+    {% else %}
+        <section class="workspace-section" aria-label="Main"><h2>Main</h2>{{ destination('Events', 'events', url_for('dashboard.events'), request.endpoint == 'dashboard.events') }}</section>
+        {% if user_management_allowed %}<section class="workspace-section" aria-label="Management"><h2>Management</h2>
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        {% call group('Settings', 'settings', 'settings-submenu', request.endpoint == 'backups.index', true) %}
+            <p class="workspace-flyout-title">Settings</p>
+            {{ destination('Backup & Restore', 'imports', url_for('backups.index'), request.endpoint == 'backups.index') }}
+        {% endcall %}
+        {% endif %}
+        {% call group('Admin Tables', 'table', 'application-settings-submenu', users_active, true) %}
+            <p class="workspace-flyout-title">Admin Tables</p>
+            {{ destination('Users', 'users', url_for('auth.users'), users_active) }}
+        {% endcall %}
+        </section>{% endif %}
+    {% endif %}
+    </nav>
+    <footer class="workspace-footer">
+        {% if event %}{{ destination('Back to Events', 'back', url_for('dashboard.events')) }}{% endif %}
+        {% if current_user.is_authenticated %}
+        <details class="workspace-account-menu" data-account-menu>
+        <summary aria-label="Account for {{ current_user.username }}" title="Account for {{ current_user.username }}"><span class="workspace-avatar">{{ icon('person', 20) }}</span><span class="workspace-nav-label"><strong>{{ current_user.username }}</strong><small>{{ current_user.role|capitalize }}</small></span><span class="workspace-chevron">{{ icon('chevron-down', 12) }}</span></summary>
+        <div class="workspace-account"><span class="workspace-avatar" title="{{ current_user.username }} · {{ current_user.role|capitalize }}">{{ icon('person', 20) }}</span><p class="workspace-nav-label"><strong>{{ current_user.username }}</strong><small>{{ current_user.role|capitalize }}</small></p>
+        <form method="post" action="{{ url_for('auth.logout') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="workspace-control" type="submit" aria-label="Log out" title="Log out">{{ icon('arrow', 18) }}</button></form></div>
+        </details>
+        {% endif %}
+    </footer>
+</aside>
+<div class="workspace-backdrop" data-sidebar-backdrop hidden></div>
+<div class="workspace-tooltip" role="tooltip" id="workspace-tooltip" hidden></div>

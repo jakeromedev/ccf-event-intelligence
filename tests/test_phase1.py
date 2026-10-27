@@ -3883,12 +3883,12 @@ class EventIntegrationTests(unittest.TestCase):
         self.assertIn(b">Settings</span>", page.data)
         self.assertIn(b'aria-controls="settings-submenu"', page.data)
         self.assertIn(b'id="settings-submenu"', page.data)
-        self.assertIn(b">Data Quality</a>", page.data)
-        self.assertIn(b">Imports</a>", page.data)
-        self.assertIn(b'<span>Admin Tables</span>', page.data)
-        self.assertIn(b">Users</a>", page.data)
+        self.assertIn(b">Data Quality</span></a>", page.data)
+        self.assertIn(b">Imports</span></a>", page.data)
+        self.assertIn(b'<span class="workspace-nav-label">Admin Tables</span>', page.data)
+        self.assertIn(b">Users</span></a>", page.data)
         self.assertIn(b'aria-expanded="true"', page.data)
-        self.assertIn(b'class="nav-module active expanded"', page.data)
+        self.assertIn(b'class="workspace-group is-expanded"', page.data)
         self.assertIn(b'class="application-header-page"', page.data)
         self.assertIn(b"Inspect complete imported source records without deduplication", page.data)
         self.assertNotIn(b"overview-header admin-tables-header", page.data)
@@ -3897,20 +3897,20 @@ class EventIntegrationTests(unittest.TestCase):
         self.assertNotIn(b"Registrant-Satellite Links", page.data)
 
         overview_page = client.get("/events/{}".format(self.event_a))
-        self.assertIn(b'class="nav-module "', overview_page.data)
+        self.assertIn(b'class="workspace-group"', overview_page.data)
         self.assertIn(b'aria-expanded="false"', overview_page.data)
 
         quality_page = client.get("/events/{}/data-quality".format(self.event_a))
-        self.assertIn(b'class="nav-module active expanded"', quality_page.data)
+        self.assertIn(b'class="workspace-group is-expanded"', quality_page.data)
         self.assertIn(
-            ('class="active" href="/events/{}/data-quality"'.format(self.event_a)).encode(),
+            ('class="workspace-link is-current" href="/events/{}/data-quality"'.format(self.event_a)).encode(),
             quality_page.data,
         )
 
         imports_page = client.get("/events/{}/imports".format(self.event_a))
-        self.assertIn(b'class="nav-module active expanded"', imports_page.data)
+        self.assertIn(b'class="workspace-group is-expanded"', imports_page.data)
         self.assertIn(
-            ('class="active" href="/events/{}/imports"'.format(self.event_a)).encode(),
+            ('class="workspace-link is-current" href="/events/{}/imports"'.format(self.event_a)).encode(),
             imports_page.data,
         )
 
@@ -3954,7 +3954,7 @@ class EventIntegrationTests(unittest.TestCase):
             ).status_code,
         )
         overview = restricted_client.get("/events/{}".format(self.event_a))
-        self.assertNotIn(b">Admin Tables</span>", overview.data)
+        self.assertNotIn(('href="/events/{}/admin-tables/'.format(self.event_a)).encode(), overview.data)
 
     def test_admin_tables_preserve_complete_rows_and_expose_all_source_columns(self):
         self._process(self.event_a)
