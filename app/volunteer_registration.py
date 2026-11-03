@@ -7,6 +7,7 @@ from io import StringIO
 from pathlib import Path
 
 from .time_utils import utc_now
+from .transportation import IMPORT_HEADERS
 
 MAX_CSV_BYTES = 10 * 1024 * 1024
 STATUSES = ("Registered", "Pending validation", "Needs review", "Not found")
@@ -78,6 +79,10 @@ def parse_exports(ticket_content, ticket_filename, registrant_content, registran
             raise RegistrationImportError("A registrant's Ticket Code is missing from Generated Tickets. Upload matching exports.")
         record = {key: row[key] for key in (
             "Registration Code", "Ticket Code", "First Name", "Last Name", "Email Address", "Mobile Number")}
+        record["transportation"] = {
+            header: row.get(header, "")
+            for headers in IMPORT_HEADERS.values() for header in headers
+        }
         record.update(ticket_status=ticket["Ticket Status"], payment_status=ticket["Payment Status"])
         ticket_state = normalized(ticket["Ticket Status"])
         payment = normalized(ticket["Payment Status"])

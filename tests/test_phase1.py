@@ -30,7 +30,6 @@ from app.aggregation import (
     satellite_registrants,
 )
 from app.satellite_analytics import HUB_CHART_COLORS, canonical_satellite_metrics
-from app.analytics import event_analytics, _participants
 from app.classifier import classify_affiliation
 from app.curation import (
     normalize_birth_month,
@@ -125,8 +124,6 @@ class HeaderDesignContractTests(unittest.TestCase):
     def test_authenticated_pages_use_shared_application_and_panel_headers(self):
         template_names = (
             "admin_table.html",
-            "analytics.html",
-            "analytics_compare.html",
             "data_quality.html",
             "error.html",
             "event_new.html",
@@ -1148,12 +1145,6 @@ class EventIntegrationTests(unittest.TestCase):
         self.assertEqual(4, dashboard["dgroup_profile"]["total"])
         self.assertEqual(1, dashboard["dgroup_profile"]["items"][2]["count"])
         self.assertEqual(25, dashboard["dgroup_profile"]["items"][2]["percentage"])
-        with self.app.app_context():
-            people = _participants(get_db(), self.event_a, dashboard["active_batch_id"], None)
-        self.assertEqual(
-            ["D12 Leader", "D12 Leader", "Dgroup Leader", "Timothy / Dgroup member", "Unknown"],
-            sorted(person["dgroup"] for person in people),
-        )
         self.assertEqual(2, shirts["m"])
         self.assertEqual(1, shirts["s"])
         self.assertEqual(1, shirts["xl"])
@@ -4345,15 +4336,6 @@ class ProvidedDatasetTests(unittest.TestCase):
                 satellites = satellite_metrics(get_db(), batch_id)
                 self.assertEqual(1492, satellites["local_count"])
                 self.assertEqual(8, satellites["international_count"])
-                analytics = event_analytics(get_db(), event_id, threshold=1)
-                self.assertEqual(4312, analytics["population"]["registered"]["count"])
-                self.assertEqual(3854, analytics["population"]["checked_in"]["count"])
-                self.assertTrue(analytics["reconciliation"]["distribution_totals"])
-                for distribution in analytics["distributions"].values():
-                    self.assertEqual(
-                        4312,
-                        sum(item["count"] for item in distribution["items"]),
-                    )
             overview_page = app.test_client().get("/events/{}".format(event_id))
             self.assertEqual(200, overview_page.status_code)
             self.assertIn(b"4,334", overview_page.data)

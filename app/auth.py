@@ -46,7 +46,6 @@ CAPABILITY_VIEW_REGISTRATIONS = "registrations.view"
 CAPABILITY_EDIT_ATTESTATION = "registrations.attestation.edit"
 CAPABILITY_EDIT_REMARKS = "registrations.remarks.edit"
 CAPABILITY_EDIT_FACEBOOK_GROUP = "registrations.facebook_group.edit"
-CAPABILITY_VIEW_ANALYTICS = "analytics.view"
 CAPABILITY_VIEW_SATELLITES = "satellites.view"
 CAPABILITY_MANAGE_SATELLITE_SETTINGS = "satellites.settings.manage"
 CAPABILITY_VIEW_DATA_QUALITY = "data_quality.view"
@@ -87,11 +86,6 @@ STANDARD_USER_CAPABILITIES = frozenset(
 )
 
 STANDARD_USER_RESTRICTED_ENDPOINT_CAPABILITIES = {
-    "dashboard.event_analytics_page": CAPABILITY_VIEW_ANALYTICS,
-    "dashboard.event_analytics_api": CAPABILITY_VIEW_ANALYTICS,
-    "dashboard.event_analytics_trends_api": CAPABILITY_VIEW_ANALYTICS,
-    "dashboard.analytics_compare_page": CAPABILITY_VIEW_ANALYTICS,
-    "dashboard.analytics_compare_api": CAPABILITY_VIEW_ANALYTICS,
     "dashboard.event_quality": CAPABILITY_VIEW_DATA_QUALITY,
     "dashboard.event_quality_issues": CAPABILITY_VIEW_DATA_QUALITY,
     "dashboard.event_curated_registrant_detail": CAPABILITY_VIEW_DATA_QUALITY,
@@ -272,10 +266,6 @@ def can_edit_facebook_group_membership() -> bool:
         and current_user.status == "approved"
         and has_capability(CAPABILITY_EDIT_FACEBOOK_GROUP)
     )
-
-
-def can_view_analytics() -> bool:
-    return has_capability(CAPABILITY_VIEW_ANALYTICS)
 
 
 def can_view_satellites() -> bool:
@@ -685,7 +675,6 @@ def init_app(app) -> None:
     def authorization_context():
         return {
             "dashboard_allowed": can_view_dashboard(),
-            "analytics_allowed": can_view_analytics(),
             "satellites_allowed": can_view_satellites(),
             "satellite_settings_management_allowed": (
                 can_manage_satellite_settings()

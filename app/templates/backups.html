@@ -11,7 +11,7 @@
     <div class="backup-columns">
         <section aria-labelledby="export-heading">
             <h2 id="export-heading">Export SQL backup</h2>
-            <p>Download all database records except the <code>users</code> table, including registrations, imports, assignments, and audit history.</p>
+            <p>Download all database records except the <code>users</code> table, including registrations, imports, assignments, volunteer rosters and registration verification details, and audit history.</p>
             <p>The data-only SQL file requires an existing database with the same schema and migration version. Uploaded source files, server configuration, and credentials are not included.</p>
             <form method="post" action="{{ url_for('backups.export') }}">
                 <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

@@ -1,10 +1,9 @@
 import csv
 import io
-import json
 import unittest
 
 from app.volunteer_registration import RegistrationImportError, parse_exports, reconcile
-from app.volunteers import save_snapshot, snapshot_path
+from app.volunteer_storage import save_snapshot, load_snapshot
 from tests import test_phase1 as fixtures
 
 
@@ -128,10 +127,10 @@ class RegistrationUploadTests(unittest.TestCase):
         tickets[0]['Event Name'] = 'Wrong Event'
         self.assertIn(b'1 Registered', self.upload(tickets, registrants).data)
         with self.app.app_context():
-            self.assertFalse(snapshot_path(self.fixture.event_b, registrations=True).exists())
-            original = json.loads(snapshot_path(self.event).read_text())
+            self.assertIsNone(load_snapshot(self.fixture.event_b, registrations=True))
+            original = load_snapshot(self.event)
             self.assertEqual(4, len(original['fields']))
-            imported = json.loads(snapshot_path(self.event, registrations=True).read_text())
+            imported = load_snapshot(self.event, registrations=True)
             self.assertEqual('Event A (Volunteers)', imported['event_name'])
             # A replaced workbook is reconciled afresh, without stale source row matches.
             original['rows'] = original['rows'][1:]
@@ -147,3 +146,116 @@ class RegistrationUploadTests(unittest.TestCase):
         self.assertEqual(302, self.client.post(self.url + '/registrations').status_code)
         self.app.config.update(AUTHENTICATION_DISABLED=True, WTF_CSRF_ENABLED=True)
         self.assertEqual(400, self.client.post(self.url + '/registrations').status_code)
+
+    def test_dashboard_shirt_toggle_uses_only_registered_roster_sizes(self):
+        tickets, registrants = exports()
+        registrants[0]['Shirt Size'] = 'XXL'
+        original = roster()
+        original['fields'].append(dict(name='Shirt Size', types='Text'))
+        for row in original['rows']:
+            row['cells'].append('S')
+        with self.app.app_context():
+            save_snapshot(self.event, original)
+        self.upload(tickets, registrants)
+        url = f'/events/{self.event}/dashboard'
+        baseline = self.client.get(url + '?include_volunteers=0').get_json()['shirt_sizes']
+        combined = self.client.get(url).get_json()['shirt_sizes']
+        self.assertTrue(combined['include_volunteers'])
+        self.assertEqual(1, combined['registered_volunteers'])
+        self.assertEqual(baseline['total'] + 1, combined['total'])
+        before = {item['key']: item['count'] for item in baseline['items']}
+        after = {item['key']: item['count'] for item in combined['items']}
+        self.assertEqual(before['2xl'], after['2xl'])
+        self.assertEqual(before['s'] + 1, after['s'])
+        self.assertAlmostEqual(100, sum(item['percentage'] for item in combined['items']))
+        page = self.client.get(f'/events/{self.event}')
+        self.assertIn(b'role="switch" checked', page.data)
+        self.assertNotIn(b'name="include_volunteers" value="1" role="switch" checked', self.client.get(
+            f'/events/{self.event}?include_volunteers=0').data)
+        self.assertEqual(combined, self.client.get(
+            url + '?include_volunteers=0&include_volunteers=1').get_json()['shirt_sizes'])
+        other = self.client.get(f'/events/{self.fixture.event_b}/dashboard').get_json()['shirt_sizes']
+        self.assertEqual(0, other['registered_volunteers'])
+        tickets[0].update({'Ticket Status': 'Pre-Assigned', 'Payment Status': 'For Payment Validation'})
+        registrants[0]['Ticket Status'] = 'Pre-Assigned'
+        self.upload(tickets, registrants)
+        pending = self.client.get(url).get_json()['shirt_sizes']
+        self.assertEqual(baseline['total'], pending['total'])
+        self.assertEqual(0, pending['registered_volunteers'])
+
+    def test_dashboard_missing_roster_size_and_plural_field_fallback(self):
+        imported = parse(*exports())
+        with self.app.app_context():
+            save_snapshot(self.event, imported, registrations=True)
+        url = f'/events/{self.event}/dashboard'
+        baseline = self.client.get(url + '?include_volunteers=0').get_json()['shirt_sizes']
+        combined = self.client.get(url).get_json()['shirt_sizes']
+        self.assertEqual(baseline['total'], combined['total'])
+        self.assertEqual(baseline['unreported'] + 1, combined['unreported'])
+        original = roster()
+        original['fields'].extend([dict(name='Shirt Size'), dict(name='Shirt Sizes')])
+        for row in original['rows']:
+            row['cells'].extend(['', 'XXL'])
+        with self.app.app_context():
+            save_snapshot(self.event, original)
+        combined = self.client.get(url).get_json()['shirt_sizes']
+        self.assertEqual(baseline['total'] + 1, combined['total'])
+        before = {item['key']: item['count'] for item in baseline['items']}
+        after = {item['key']: item['count'] for item in combined['items']}
+        self.assertEqual(before['2xl'] + 1, after['2xl'])
+        self.assertNotIn(b'Upload the volunteer registration CSVs again',
+                         self.client.get(f'/events/{self.event}').data)
+
+    def test_transportation_uses_registration_trips_and_independent_toggle(self):
+        tickets, registrants = exports()
+        registrants[0].update({'Transportation From Ccf To Mmrc': 'Bus to MMRC',
+                              'Transportation From MMRC': 'Carpool'})
+        original = roster()
+        original['fields'].append(dict(name='Transportation From Ccf To Mmrc'))
+        for row in original['rows']:
+            row['cells'].append('Public Transportation')
+        with self.app.app_context():
+            save_snapshot(self.event, original)
+        self.upload(tickets, registrants)
+        url = f'/events/{self.event}/dashboard'
+        baseline = self.client.get(url + '?include_transport_volunteers=0').get_json()
+        combined = self.client.get(url).get_json()
+        self.assertEqual(baseline['shirt_sizes'], combined['shirt_sizes'])
+        self.assertEqual(1, combined['transportation']['registered_volunteers'])
+        self.assertEqual(baseline['transportation']['registrants'] + 1,
+                         combined['transportation']['registrants'])
+        for before, after, expected in zip(baseline['transportation']['directions'],
+                                          combined['transportation']['directions'], ['bus', 'carpool']):
+            self.assertEqual(before['total'] + 1, after['total'])
+            for old, new in zip(before['items'], after['items']):
+                self.assertEqual(old['count'] + (new['key'] == expected), new['count'])
+            self.assertAlmostEqual(100, sum(item['percentage'] for item in after['items']))
+        self.assertEqual(combined['transportation'], self.client.get(
+            url + '?include_volunteers=0').get_json()['transportation'])
+        tickets[0].update({'Ticket Status': 'Pre-Assigned', 'Payment Status': 'For Payment Validation'})
+        registrants[0]['Ticket Status'] = 'Pre-Assigned'
+        self.upload(tickets, registrants)
+        pending = self.client.get(url).get_json()['transportation']
+        self.assertEqual(0, pending['registered_volunteers'])
+        self.assertEqual(baseline['transportation']['directions'], pending['directions'])
+
+    def test_transportation_legacy_missing_and_conflicting_registration_answers(self):
+        tickets, registrants = exports()
+        imported = parse(tickets, registrants)
+        del imported['records'][0]['transportation']
+        with self.app.app_context():
+            save_snapshot(self.event, imported, registrations=True)
+        url = f'/events/{self.event}/dashboard'
+        baseline = self.client.get(url + '?include_transport_volunteers=0').get_json()['transportation']
+        legacy = self.client.get(url).get_json()['transportation']
+        self.assertTrue(legacy['volunteer_transportation_needs_reimport'])
+        for before, after in zip(baseline['directions'], legacy['directions']):
+            self.assertEqual(before['unreported'] + 1, after['unreported'])
+        registrants[0].update({'Transportation From Ccf To Mmrc': 'Bus',
+                              'Transportation To MMRC': 'Carpool'})
+        self.upload(tickets, registrants)
+        current = self.client.get(url).get_json()['transportation']
+        self.assertFalse(current['volunteer_transportation_needs_reimport'])
+        self.assertEqual(baseline['directions'][0]['conflicts'] + 1, current['directions'][0]['conflicts'])
+        other = self.client.get(f'/events/{self.fixture.event_b}/dashboard').get_json()['transportation']
+        self.assertEqual(0, other['registered_volunteers'])

@@ -30,7 +30,7 @@ class TransportationMigrationTests(unittest.TestCase):
             with engine.begin() as db:
                 db.execute(text("INSERT INTO events (id, name) VALUES (1, 'Existing')"))
                 db.execute(text("INSERT INTO attestation_participants (id, event_id) VALUES (1, 1)"))
-            command.upgrade(config, "f2c5e8a1b704")
+            command.upgrade(config, "head")
             command.check(config)
             with engine.begin() as db:
                 db.execute(text("""INSERT INTO participant_transportation
@@ -51,7 +51,7 @@ class TransportationMigrationTests(unittest.TestCase):
                 db.execute("INSERT INTO events (id, name) VALUES (1, 'Existing'), (2, 'Other')")
                 db.execute("INSERT INTO attestation_participants (id, event_id) VALUES (1, 1)")
                 db.execute("INSERT INTO import_batches (id, event_id, status, active_event_id) VALUES (1, 1, 'active', 1)")
-            command.upgrade(config, "f2c5e8a1b704")
+            command.upgrade(config, "head")
             command.check(config)
             with sqlite3.connect(path) as db:
                 db.execute("PRAGMA foreign_keys = ON")

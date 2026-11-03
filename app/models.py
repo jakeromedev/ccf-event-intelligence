@@ -71,6 +71,17 @@ class Base(DeclarativeBase):
     pass
 
 
+class VolunteerSnapshot(Base):
+    __tablename__ = "volunteer_snapshots"
+    __table_args__ = (
+        CheckConstraint("kind IN ('roster','registrations')", name="ck_volunteer_snapshot_kind"),
+        MYSQL_TABLE_OPTIONS,
+    )
+    event_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(16), primary_key=True)
+    payload: Mapped[str] = mapped_column(LONG_TEXT, nullable=False)
+
+
 class User(UserMixin, Base):
     """An application operator, separate from event registrants."""
 

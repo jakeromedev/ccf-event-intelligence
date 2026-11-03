@@ -301,53 +301,6 @@ class AuthenticationTests(unittest.TestCase):
         self.assertIn(b"You have been logged out", logged_out.data)
         self.assertEqual(302, self.client.get("/events").status_code)
 
-    def test_analytics_is_hidden_and_denied_for_standard_users(self):
-        with self.app.app_context():
-            db = get_db()
-            event_a = db.execute("INSERT INTO events (name) VALUES ('Analytics A')").lastrowid
-            event_b = db.execute("INSERT INTO events (name) VALUES ('Analytics B')").lastrowid
-            db.commit()
-        analytics_paths = (
-            "/events/{}/analytics".format(event_a),
-            "/api/events/{}/analytics".format(event_a),
-            "/api/events/{}/analytics/trends".format(event_a),
-            "/analytics/compare?events={},{}".format(event_a, event_b),
-            "/api/analytics/compare?events={},{}".format(event_a, event_b),
-        )
-        for path in analytics_paths:
-            with self.subTest(path=path):
-                self.assertEqual(302, self.client.get(path).status_code)
-
-        self.create_user("analytics-operator")
-        self.login("analytics-operator", "StrongPassword12!")
-        event_page = self.client.get("/events/{}".format(event_a))
-        self.assertEqual(200, event_page.status_code)
-        self.assertNotIn(
-            'href="/events/{}/analytics"'.format(event_a).encode("utf-8"),
-            event_page.data,
-        )
-        for path in analytics_paths:
-            with self.subTest(role="standard", path=path):
-                self.assertEqual(403, self.client.get(path).status_code)
-
-        self.logout()
-        _, admin_password = self.initialize_admin()
-        self.login("admin", admin_password)
-        admin_page = self.client.get("/events/{}".format(event_a))
-        self.assertIn(
-            'href="/events/{}/analytics"'.format(event_a).encode("utf-8"),
-            admin_page.data,
-        )
-        self.assertEqual(
-            200, self.client.get("/api/events/{}/analytics".format(event_a)).status_code
-        )
-        self.assertEqual(
-            200,
-            self.client.get(
-                "/api/analytics/compare?events={},{}".format(event_a, event_b)
-            ).status_code,
-        )
-
     def test_secure_session_cookie_and_external_redirect_rejection(self):
         self.create_user("secure-operator")
         self.app.config["SESSION_COOKIE_SECURE"] = True
@@ -371,14 +324,14 @@ class AuthenticationTests(unittest.TestCase):
 
     def test_registration_role_lands_on_dashboard_instead_of_restricted_next(self):
         self.create_user("registration-landing", role="registration")
-        token = self.csrf("/login?next=/analytics/compare")
+        token = self.csrf("/login?next=/admin/users")
         response = self.client.post(
             "/login",
             data={
                 "csrf_token": token,
                 "username": "registration-landing",
                 "password": "StrongPassword12!",
-                "next_url": "/analytics/compare",
+                "next_url": "/admin/users",
             },
             follow_redirects=False,
         )

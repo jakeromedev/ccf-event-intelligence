@@ -28,12 +28,11 @@ cells cannot recover leading zeroes that were already lost in the source.
 
 Uploads are limited to 10 MB, 100 MB expanded, 100 columns, and 20,000 data rows.
 Invalid uploads leave the previous snapshot intact. Successful uploads replace
-the Event's snapshot atomically in `STAGING_DIR/volunteers/<event_id>.json`.
-This is an Excel review snapshot, not a volunteer database schema. It is local
-to the configured staging storage and is not part of database-only backups;
-retain the source workbook so it can be reuploaded. No raw workbook is saved.
-These snapshots contain personal information and must remain outside public
-static directories and version control. Responses use `private, no-store`.
+the Event's roster payload transactionally in `volunteer_snapshots`.
+The original column order, source values, analysis, and upload metadata are
+preserved as JSON text. SQL backups include these records. No raw workbook is
+saved; retain the source workbook for future updates. Snapshots and backups
+contain personal information. Responses use `private, no-store`.
 
 There are no volunteer create, edit, or delete controls. Uploads do not change
 registration batches, deduplicate people, or feed dashboard volunteer counts.
@@ -68,13 +67,29 @@ source codes. Additional columns include registration code, ticket code, and
 payment status. Registrants missing from the Excel roster are listed separately.
 Generated tickets without registrants never count as registered volunteers.
 
-The validated pair is stored atomically as
-`STAGING_DIR/volunteers/<event_id>-registrations.json`, with filenames, import
+The dashboard's T-shirt Size Distribution includes verified Registered volunteers
+by default. Turn off **Include registered volunteers** to restore the existing
+active-batch distribution. Volunteer sizes come from the original Excel roster's
+`Shirt Size` field, falling back to `Shirt Sizes` when empty or absent. Registration
+exports determine eligibility only. Pending and uncertain matches are excluded.
+Missing roster sizes count as unreported; registration CSVs need no re-upload.
+
+Transportation Plan has its own default-on **Include registered volunteers**
+toggle. It uses outbound and return transportation answers from verified
+Registered volunteers' registration CSVs, never roster travel answers. Both
+toggles update only their own section without a page reload. Older verification
+imports need the paired CSVs re-uploaded to retain transportation fields; until
+then those trips count as unreported and the dashboard shows a reminder.
+
+The validated pair is stored transactionally in `volunteer_snapshots` with kind
+`registrations`, including filenames, import
 timestamp/operator, counts, and the minimal registrant identity/ticket fields
 needed for verification. Raw CSVs and unrelated medical/household fields are not
 retained. Verification is recomputed from the current Excel roster on each view,
 so replacing the workbook does not retain stale row-based matches. Both snapshot
-files require staging-storage backup; they are not database tables.
+kinds are event-scoped database records and are included in SQL backup/restore.
+Deleting an event cascades to its snapshots. See [Database backups](DATABASE_BACKUPS.md)
+for the one-time transfer of older JSON snapshots.
 
 The supplied November 3, 2026, 2:34 PM exports contain 105 tickets and 6
 registrants. All 6 match the 94-person B1G20 roster: 2 Registered, 4 Pending

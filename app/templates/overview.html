@@ -437,10 +437,19 @@
 <section class="dashboard-transportation panel" id="dashboard-transportation" aria-labelledby="dashboard-transportation-title">
     <header class="dashboard-insight-heading">
         <div class="phase1-section-heading"><span class="phase1-section-icon">{{ icon('bus', 20) }}</span><div><p class="eyebrow">Travel Logistics</p><h2 id="dashboard-transportation-title">Transportation Plan</h2></div></div>
-        <span>{{ dashboard.transportation.registrants|number }} unique registrants</span>
+        <span data-transport-total>{{ dashboard.transportation.registrants|number }} unique registrants</span>
         {% if transportation_allowed and not public_dashboard|default(false) %}<a class="button secondary" href="{{ url_for('transportation.manage', event_id=event.id) }}">Manage Transportation</a>{% endif %}
     </header>
     <p>Current travel arrangements, including manual updates. Each participant is counted once per trip.</p>
+    <form method="get" action="#dashboard-transportation" class="dashboard-shirt-toggle" data-transport-toggle>
+        {% for key, value in request.args.items() %}{% if key != 'include_transport_volunteers' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <input type="hidden" name="include_transport_volunteers" value="0">
+        <label><input type="checkbox" name="include_transport_volunteers" value="1" role="switch" {% if dashboard.transportation.include_volunteers %}checked{% endif %}> Include registered volunteers</label>
+        <button type="submit">Apply</button>
+    </form>
+    <p class="dashboard-shirt-note" data-transport-status role="status" hidden></p>
+    <div data-transport-results>
+    {% if dashboard.transportation.volunteer_transportation_needs_reimport %}<p class="dashboard-shirt-note">Upload the volunteer registration CSVs again to include their transportation details. Earlier imports did not retain these fields.</p>{% endif %}
     {% if dashboard.transportation.registrants %}<div class="dashboard-transportation-grid">
         {% for direction in dashboard.transportation.directions %}<article class="dashboard-transport-direction is-{{ direction.key }}">
             <header><div><small>{{ direction.trip_label }}</small><h3>{{ direction.label }}</h3></div><strong>{{ direction.total|number }}<small>categorized</small></strong></header>
@@ -455,15 +464,25 @@
             {% if direction.unreported or direction.other or direction.conflicts %}<footer>{% if direction.unreported %}<span>{{ direction.unreported|number }} not reported</span>{% endif %}{% if direction.other %}<span>{{ direction.other|number }} other {{ 'response' if direction.other == 1 else 'responses' }}</span>{% endif %}{% if direction.conflicts %}<span>{{ direction.conflicts|number }} conflicting {{ 'response' if direction.conflicts == 1 else 'responses' }}</span>{% endif %}</footer>{% endif %}
         </article>{% endfor %}
     </div>{% else %}<div class="dashboard-insight-empty">No participants are available in the active registration batch.</div>{% endif %}
+    </div>
 </section>
 
 <section class="dashboard-shirt-sizes panel" id="dashboard-shirt-sizes" aria-labelledby="dashboard-shirt-sizes-title">
     <header class="dashboard-insight-heading">
         <div class="phase1-section-heading"><span class="phase1-section-icon">{{ icon('shirt', 20) }}</span><div><p class="eyebrow">Event Logistics</p><h2 id="dashboard-shirt-sizes-title">T-shirt Size Distribution</h2></div></div>
-        <span>{{ dashboard.shirt_sizes.total|number }} size responses</span>
+        <span data-shirt-total>{{ dashboard.shirt_sizes.total|number }} size responses</span>
     </header>
+    <form method="get" action="#dashboard-shirt-sizes" class="dashboard-shirt-toggle" data-shirt-toggle>
+        {% for key, value in request.args.items() %}{% if key != 'include_volunteers' %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endif %}{% endfor %}
+        <input type="hidden" name="include_volunteers" value="0">
+        <label><input type="checkbox" name="include_volunteers" value="1" role="switch" {% if dashboard.shirt_sizes.include_volunteers %}checked{% endif %}> Include registered volunteers</label>
+        <button type="submit">Apply</button>
+    </form>
+    <p class="dashboard-shirt-note" data-shirt-status role="status" hidden></p>
+    <div data-shirt-results>
     {% if dashboard.shirt_sizes.total %}<div class="dashboard-shirt-grid">{% for item in dashboard.shirt_sizes['items'] %}<article class="dashboard-shirt-card"><header><div><strong>{{ item.label }}</strong><small>{{ item.detail }}</small></div><b>{{ item.count|number }}</b></header><div class="dashboard-shirt-bar"><i style="width: {{ item.percentage }}%"></i></div><footer><span>{{ item.percentage|percent }} of reported sizes</span></footer></article>{% endfor %}</div>{% else %}<div class="dashboard-insight-empty">No T-shirt sizes were reported in the active registration batch.</div>{% endif %}
     {% if dashboard.shirt_sizes.unreported or dashboard.shirt_sizes.conflicts %}<footer class="dashboard-insight-note">{{ dashboard.shirt_sizes.unreported|number }} without a size{% if dashboard.shirt_sizes.conflicts %} · {{ dashboard.shirt_sizes.conflicts|number }} conflicting duplicate {{ 'response' if dashboard.shirt_sizes.conflicts == 1 else 'responses' }}{% endif %}</footer>{% endif %}
+    </div>
 </section>
 
 <aside class="phase1-scope-note">
@@ -475,6 +494,7 @@
 {% endblock %}
 
 {% block scripts %}
+<script src="{{ url_for('static', filename='dashboard_shirt_sizes.js', v='20261104-logistics') }}" defer></script>
 <script src="{{ url_for('static', filename='registration_trend.js', v='20260921-tooltip-date') }}" defer></script>
 {% if public_dashboard|default(false) %}
 <script src="{{ url_for('static', filename='public_dashboard.js', v='20260905-section-navigation') }}" defer></script>

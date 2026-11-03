@@ -1,8 +1,5 @@
 """Excel-backed volunteer review; no volunteer CRUD or registration mutations."""
 
-import json
-import os
-import tempfile
 from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
@@ -10,7 +7,7 @@ from io import BytesIO
 from pathlib import Path
 from zipfile import BadZipFile, ZipFile
 
-from flask import Blueprint, abort, current_app, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, redirect, render_template, request, url_for
 from flask_login import current_user
 from openpyxl import load_workbook
 from openpyxl.utils import get_column_letter
@@ -21,6 +18,7 @@ from .db import get_db
 from .routes import get_event_or_404
 from .time_utils import utc_now
 from .volunteer_registration import RegistrationImportError, parse_exports, reconcile
+from .volunteer_storage import load_snapshot, save_snapshot
 
 bp = Blueprint("volunteers", __name__)
 SHEET = "Volunteers Database"
@@ -123,23 +121,6 @@ def examine_workbook(content, filename):
             workbook.close()
 
 
-def snapshot_path(event_id, registrations=False):
-    suffix = "-registrations" if registrations else ""
-    return Path(current_app.config["STAGING_DIR"]) / "volunteers" / f"{int(event_id)}{suffix}.json"
-
-
-def save_snapshot(event_id, report, registrations=False):
-    path = snapshot_path(event_id, registrations=registrations)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, name = tempfile.mkstemp(dir=path.parent, suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as output:
-            json.dump(report, output, ensure_ascii=False)
-        os.replace(name, path)
-    finally:
-        Path(name).unlink(missing_ok=True)
-
-
 @bp.before_request
 def require_access():
     if not can_view_imports():
@@ -162,10 +143,8 @@ def private_response(response):
 @bp.get("/events/<int:event_id>/volunteers")
 def index(event_id):
     event = get_event_or_404(event_id)
-    path = snapshot_path(event_id)
-    report = json.loads(path.read_text(encoding="utf-8")) if path.exists() else None
-    registration_path = snapshot_path(event_id, registrations=True)
-    registration_import = json.loads(registration_path.read_text(encoding="utf-8")) if registration_path.exists() else None
+    report = load_snapshot(event_id)
+    registration_import = load_snapshot(event_id, registrations=True)
     verification = reconcile(report, registration_import) if report and registration_import else None
     if verification:
         for name in ("Registration status", "Registration code", "Ticket code", "Payment status"):
@@ -260,7 +239,7 @@ def index(event_id):
 def upload_registrations(event_id):
     event = get_event_or_404(event_id)
     try:
-        if not snapshot_path(event_id).exists():
+        if load_snapshot(event_id) is None:
             raise RegistrationImportError("Upload the Excel volunteer roster first.")
         tickets, registrants = request.files.get("tickets"), request.files.get("registrants")
         if tickets is None or registrants is None or not tickets.filename or not registrants.filename:

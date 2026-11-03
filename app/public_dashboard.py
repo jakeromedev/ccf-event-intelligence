@@ -120,6 +120,8 @@ def event_dashboard(event_id):
         event["id"],
         satellite_query=request.args.get("satellite_q", ""),
         satellite_page=request.args.get("satellite_page", 1),
+        include_volunteers=(request.args.getlist("include_volunteers") or ["1"])[-1] != "0",
+        include_transport_volunteers=(request.args.getlist("include_transport_volunteers") or ["1"])[-1] != "0",
     )
     response = make_response(
         render_template(

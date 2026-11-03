@@ -33,7 +33,7 @@ class SidebarTests(unittest.TestCase):
         self.event = self.fixture.event_a
 
     def render(self, path, event=True, **overrides):
-        flags = dict.fromkeys(('dashboard_allowed', 'analytics_allowed', 'registrations_allowed',
+        flags = dict.fromkeys(('dashboard_allowed', 'registrations_allowed',
                               'satellites_allowed', 'failed_payments_allowed', 'data_quality_allowed',
                               'imports_allowed', 'admin_tables_allowed', 'user_management_allowed', 'transportation_allowed'), True)
         flags.update(overrides)
@@ -43,7 +43,7 @@ class SidebarTests(unittest.TestCase):
 
     def test_each_destination_has_only_one_current_link(self):
         prefix = f'/events/{self.event}'
-        for suffix, label in (('', 'Dashboard'), ('/analytics', 'Analytics'),
+        for suffix, label in (('', 'Dashboard'),
                               ('/registrations', 'Registrations'), ('/satellites', 'Satellites'),
                               ('/failed-payments', 'Failed Payments'),
                               ('/transportation', 'Transportation'),
@@ -68,7 +68,7 @@ class SidebarTests(unittest.TestCase):
                     self.assertEqual(button['aria-expanded'] == 'false', 'hidden' in nav.panels[button['aria-controls']])
 
     def test_restricted_destinations_not_rendered(self):
-        nav = self.render(f'/events/{self.event}', analytics_allowed=False, imports_allowed=False,
+        nav = self.render(f'/events/{self.event}', imports_allowed=False,
                           data_quality_allowed=False, admin_tables_allowed=False, user_management_allowed=False,
                           transportation_allowed=False)
         self.assertEqual({'Dashboard', 'Registrations', 'Satellites', 'Failed Payments', 'Back to Events'},

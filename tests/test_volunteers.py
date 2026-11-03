@@ -6,7 +6,8 @@ from unittest.mock import patch
 
 from openpyxl import Workbook
 
-from app.volunteers import VolunteerWorkbookError, examine_workbook, snapshot_path
+from app.volunteers import VolunteerWorkbookError, examine_workbook
+from app.volunteer_storage import load_snapshot
 from tests import test_phase1 as fixtures
 
 
@@ -75,7 +76,7 @@ class VolunteerPageTests(unittest.TestCase):
         self.assertIn(b"26 matching rows", self.upload(b"bad workbook").data)
         self.assertEqual(404, self.client.get("/events/999999/volunteers").status_code)
         with self.app.app_context():
-            self.assertTrue(snapshot_path(self.fixture.event_a).is_file())
+            self.assertIsNotNone(load_snapshot(self.fixture.event_a))
 
     def test_auth_csrf_access_and_html_escaping(self):
         self.app.config.update(AUTHENTICATION_DISABLED=False)

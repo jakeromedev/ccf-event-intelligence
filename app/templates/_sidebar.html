@@ -19,9 +19,8 @@
     </header>
     <nav class="workspace-navigation" aria-label="{{ 'Event workspace' if event else 'Application' }}">
     {% if event %}
-        {% if dashboard_allowed or analytics_allowed or registrations_allowed or satellites_allowed or failed_payments_allowed or transportation_allowed %}<section class="workspace-section" aria-label="Main"><h2>Main</h2>
+        {% if dashboard_allowed or registrations_allowed or satellites_allowed or failed_payments_allowed or transportation_allowed %}<section class="workspace-section" aria-label="Main"><h2>Main</h2>
         {% if dashboard_allowed %}{{ destination('Dashboard', 'overview', url_for('dashboard.event_overview', event_id=event.id), request.endpoint == 'dashboard.event_overview') }}{% endif %}
-        {% if analytics_allowed %}{{ destination('Analytics', 'chart', url_for('dashboard.event_analytics_page', event_id=event.id), request.endpoint == 'dashboard.event_analytics_page') }}{% endif %}
         {% if registrations_allowed %}{{ destination('Registrations', 'registrations', url_for('dashboard.event_registrations', event_id=event.id), request.endpoint in ('dashboard.event_registrations', 'dashboard.event_registrations_data')) }}{% endif %}
         {% if imports_allowed %}{{ destination('Volunteers', 'users', url_for('volunteers.index', event_id=event.id), request.blueprint == 'volunteers') }}{% endif %}
         {% if satellites_allowed %}{{ destination('Satellites', 'satellites', url_for('dashboard.event_satellites', event_id=event.id), request.endpoint in ('dashboard.event_satellites', 'dashboard.event_satellite_registrants', 'dashboard.satellite_settings')) }}{% endif %}

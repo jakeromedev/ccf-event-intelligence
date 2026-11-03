@@ -1893,7 +1893,7 @@ class RegistrationsIntegrationTests(unittest.TestCase):
         self.assertTrue(excluded.isdisjoint(payload["rows"][0]))
         self.assertTrue(excluded.isdisjoint({column["key"] for column in payload["columns"]}))
         for rule in self.app.url_map.iter_rules():
-            if "/registrations" not in rule.rule:
+            if not rule.rule.startswith("/events/<int:event_id>/registrations"):
                 continue
             mutations = rule.methods - {"GET", "HEAD", "OPTIONS"}
             if mutations:
@@ -2332,16 +2332,7 @@ class RegistrationsAuthorizationTests(unittest.TestCase):
 
         denied_gets = (
             "/events/new",
-            "/events/{}/analytics".format(self.event_id),
-            "/api/events/{}/analytics".format(self.event_id),
-            "/api/events/{}/analytics/trends".format(self.event_id),
             "/events/{}/overview/registrants".format(self.event_id),
-            "/analytics/compare?events={},{}".format(
-                self.event_id, self.other_event_id
-            ),
-            "/api/analytics/compare?events={},{}".format(
-                self.event_id, self.other_event_id
-            ),
             "/events/{}/data-quality".format(self.event_id),
             "/events/{}/data-quality/issues".format(self.event_id),
             "/events/{}/admin-tables/registrants".format(self.event_id),

@@ -674,6 +674,44 @@ def participant_ministry_and_shirt_metrics(db, batch_id):
     }
 
 
+def include_volunteer_shirt_sizes(distribution, event_id, enabled=True):
+    """Add verified Registered volunteers using their original roster sizes."""
+    from .volunteer_storage import load_snapshot
+    from .volunteer_registration import normalized, reconcile
+
+    distribution.update(include_volunteers=enabled, registered_volunteers=0)
+    if not enabled:
+        return
+    roster = load_snapshot(event_id)
+    imported = load_snapshot(event_id, registrations=True)
+    if roster is None or imported is None:
+        return
+    fields = {normalized(field["name"]): index for index, field in enumerate(roster["fields"])}
+    size_columns = [fields[name] for name in ("shirt size", "shirt sizes") if name in fields]
+    rows = {row["number"]: row for row in roster["rows"]}
+    counts = Counter({item["key"]: item["count"] for item in distribution["items"]})
+    for number, result in reconcile(roster, imported)["results"].items():
+        if result["status"] != "Registered":
+            continue
+        distribution["registered_volunteers"] += 1
+        size = next((_shirt_size(rows[number]["cells"][index]) for index in size_columns
+                     if _shirt_size(rows[number]["cells"][index])), None)
+        if size:
+            counts[size] += 1
+        else:
+            distribution["unreported"] += 1
+    total = sum(counts.values())
+    distribution["total"] = total
+    categories = list(SHIRT_SIZES)
+    if counts["other"]:
+        categories.append(("other", "Other", "Review source response"))
+    distribution["items"] = [
+        dict(key=key, label=label, detail=detail, count=counts[key],
+             percentage=counts[key] / total * 100 if total else 0)
+        for key, label, detail in categories
+    ]
+
+
 def participant_ministry_and_shirt_metrics_empty():
     return {
         "dgroup_profile": {
@@ -789,6 +827,44 @@ def participant_transportation_metrics(db, batch_id):
             }
         )
     return {"registrants": len(people), "directions": directions}
+
+
+def include_volunteer_transportation(metrics, event_id, enabled=True):
+    """Include verified registrations, never the original roster travel answers."""
+    from .volunteer_storage import load_snapshot
+    from .volunteer_registration import reconcile
+
+    metrics.update(include_volunteers=enabled, registered_volunteers=0,
+                   volunteer_transportation_needs_reimport=False)
+    if not enabled:
+        return
+    roster = load_snapshot(event_id)
+    imported = load_snapshot(event_id, registrations=True)
+    if roster is None or imported is None:
+        return
+    for result in reconcile(roster, imported)["results"].values():
+        if result["status"] != "Registered":
+            continue
+        record = result["matches"][0]
+        metrics["registered_volunteers"] += 1
+        metrics["registrants"] += 1
+        if "transportation" not in record:
+            metrics["volunteer_transportation_needs_reimport"] = True
+        trips = resolve_trip_values([
+            {"source_data_json": json.dumps(record.get("transportation", {}))}
+        ], [])
+        for direction in metrics["directions"]:
+            mode = trips[direction["key"]]["mode"]
+            if mode in ("unreported", "other", "conflicting"):
+                direction["conflicts" if mode == "conflicting" else mode] += 1
+            else:
+                for item in direction["items"]:
+                    if item["key"] == mode:
+                        item["count"] += 1
+                        direction["total"] += 1
+    for direction in metrics["directions"]:
+        for item in direction["items"]:
+            item["percentage"] = item["count"] / direction["total"] * 100 if direction["total"] else 0
 
 
 def participant_transportation_metrics_empty():
@@ -1401,7 +1477,8 @@ def registration_trend_metrics(db, batch_id):
     }
 
 
-def event_dashboard_metrics(db, event_id, satellite_query="", satellite_page=1):
+def event_dashboard_metrics(db, event_id, satellite_query="", satellite_page=1, include_volunteers=True,
+                            include_transport_volunteers=True):
     """Return the authoritative, event-scoped Phase 1 dashboard response."""
     event = db.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
     if event is None:
@@ -1446,9 +1523,11 @@ def event_dashboard_metrics(db, event_id, satellite_query="", satellite_page=1):
     participant_details = participant_ministry_and_shirt_metrics(
         db, batch["id"] if batch else None
     )
+    include_volunteer_shirt_sizes(participant_details["shirt_sizes"], event_id, include_volunteers)
     transportation = participant_transportation_metrics(
         db, batch["id"] if batch else None
     )
+    include_volunteer_transportation(transportation, event_id, include_transport_volunteers)
     total_registrations = participants + volunteers
     target_analytics = satellite_target_category_analytics(
         db, event_id, batch["id"] if batch else None
