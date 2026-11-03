@@ -44,6 +44,8 @@ def create_app(test_config=None):
     app.register_blueprint(failed_payments_bp)
     from .transportation_pages import bp as transportation_bp
     app.register_blueprint(transportation_bp)
+    from .volunteers import bp as volunteers_bp
+    app.register_blueprint(volunteers_bp)
     from .backup_pages import bp as backups_bp
     app.register_blueprint(backups_bp)
 

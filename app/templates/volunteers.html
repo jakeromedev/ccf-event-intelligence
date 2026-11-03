@@ -1,0 +1,63 @@
+{% extends 'base.html' %}
+{% from '_page_header.html' import render_application_header %}
+{% block title %}Volunteers · {{ app_name }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='volunteers.css', v='20261103-registration') }}">{% endblock %}
+{% block application_header_page %}{{ render_application_header('Volunteers', 'Your event volunteer roster.') }}{% endblock %}
+{% block content %}
+<section class="panel volunteer-upload">
+    <div class="volunteer-source"><span class="volunteer-source-icon">{{ icon('users', 20) }}</span><div><strong>{% if report %}{{ report.rows|length }} volunteer records{% else %}Import your volunteers{% endif %}</strong><p>{% if report %}{{ report.filename }} · {{ report.uploaded_at|datetime_short }}{% else %}Upload an Excel workbook to get started.{% endif %}</p></div>{% if report %}<span class="volunteer-readonly">Read-only</span>{% endif %}</div>
+    <details class="volunteer-import" {% if not report %}open{% endif %}><summary>{{ icon('imports', 15) }} {{ 'Replace workbook' if report else 'Upload workbook' }}</summary>
+    <form method="post" action="{{ url_for('volunteers.upload', event_id=event.id) }}" enctype="multipart/form-data" class="volunteer-upload-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label for="volunteer-workbook"><strong>Volunteers workbook</strong></label>
+        <p id="workbook-help">.xlsx · Up to 10 MB · “Volunteers Database” sheet only. A successful upload replaces this roster.</p>
+        <input id="volunteer-workbook" name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required aria-describedby="workbook-help" {% if not import_mutations_allowed %}disabled{% endif %}></div>
+        <button class="button primary" type="submit" {% if not import_mutations_allowed %}disabled{% endif %}>Upload Excel</button>
+    </form>
+    </details>
+</section>
+{% if report %}
+<section class="panel volunteer-registration-panel">
+    <details class="volunteer-registration-import" {% if not registration_import %}open{% endif %}>
+        <summary>Verify registrations {% if registration_import %}<span>Checked {{ registration_import.uploaded_at|datetime_short }}</span>{% endif %}</summary>
+        <form method="post" action="{{ url_for('volunteers.upload_registrations', event_id=event.id) }}" enctype="multipart/form-data" class="volunteer-upload-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div><label for="volunteer-ticket-file">Generated Tickets CSV</label><input id="volunteer-ticket-file" type="file" name="tickets" accept=".csv,text/csv" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
+            <div><label for="volunteer-registrant-file">Registrants CSV</label><input id="volunteer-registrant-file" type="file" name="registrants" accept=".csv,text/csv" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
+            <button class="button primary" type="submit" {% if not import_mutations_allowed %}disabled{% endif %}>Import & verify</button>
+        </form>
+        <p class="volunteer-registration-help">Upload both exports from this Event together, up to 10 MB each. Matching uses names plus email or phone. Registered means an assigned ticket with validated payment. Uncertain matches need review.</p>
+        {% if registration_import %}<p class="volunteer-registration-help">{{ registration_import.ticket_filename }} + {{ registration_import.registrant_filename }}<br>{{ registration_import.registrant_count }} registrants · {{ registration_import.ticket_count }} generated tickets · {{ registration_import.unlinked_tickets }} tickets without registrants</p>{% endif %}
+    </details>
+    {% if verification %}<div class="volunteer-registration-counts" aria-label="Registration verification totals">{% for status, count in verification.counts.items() %}<span class="volunteer-status {{ status|lower|replace(' ', '-') }}">{{ count }} {{ status }}</span>{% endfor %}</div>
+    <p class="volunteer-registration-help">“Not found” means no matching registrant in these exports. Pending validation is not yet confirmed. Click a status in the table for evidence.</p>
+    {% if verification.unmatched %}<details class="volunteer-unmatched"><summary>{{ verification.unmatched|length }} imported registrants not found in the Excel roster</summary><ul>{% for person in verification.unmatched %}<li>{{ person['First Name'] }} {{ person['Last Name'] }} · {{ person['Registration Code'] }} · {{ person.status }}</li>{% endfor %}</ul></details>{% endif %}
+    {% endif %}
+</section>
+<section class="panel volunteer-section">
+    <div class="volunteer-toolbar"><div><h2>Volunteer roster <span class="volunteer-count">{{ total }}</span></h2><p>{{ total }} matching rows</p></div>
+    <form id="volunteer-filters" method="get" role="search"><label class="visually-hidden" for="volunteer-query">Search volunteer fields</label><input id="volunteer-query" type="search" name="q" value="{{ query }}" placeholder="Search any field"><button class="button" type="submit">Apply</button>{% if query or selected_filters %}<a href="{{ url_for('volunteers.index', event_id=event.id) }}">Clear all</a>{% endif %}</form></div>
+    {% if sort is not none %}<input type="hidden" name="sort" value="{{ sort }}" form="volunteer-filters">{% endif %}
+    <input type="hidden" name="direction" value="{{ direction }}" form="volunteer-filters">
+    {% if filters %}<div class="volunteer-filters" aria-label="Filter volunteers">
+        {% for filter in filters %}<label for="volunteer-filter-{{ filter.key }}"><span>{{ filter.label }}</span><select id="volunteer-filter-{{ filter.key }}" name="{{ filter.key }}" form="volunteer-filters">
+            <option value="">All {{ filter.label|lower }}</option>
+            {% for option in filter.options %}<option value="{{ option }}" {% if filter.selected == option %}selected{% endif %}>{{ option }}</option>{% endfor %}
+        </select></label>{% endfor %}
+    </div>{% endif %}
+    <div class="volunteer-table-options"><span>Click a column heading to sort</span>{% if columns.primary %}<label><input type="checkbox" id="volunteer-all-columns" {% if sort in columns.secondary %}checked{% endif %}> Show all {{ (columns.primary + columns.secondary)|length }} columns</label>{% endif %}</div>
+    <div class="table-wrap volunteer-roster" tabindex="0" role="region" aria-label="Volunteer source records"><table>
+        <thead><tr>{% for index in columns.primary + columns.secondary %}{% set label = 'Role' if report.fields[index].name.startswith('Role') else report.fields[index].name %}<th scope="col" aria-sort="{{ ('descending' if direction == 'desc' else 'ascending') if sort == index else 'none' }}" class="{{ 'volunteer-secondary' if columns.primary and index in columns.secondary else '' }}"><a class="volunteer-sort" href="{{ url_for('volunteers.index', event_id=event.id, q=query, sort=index, direction='desc' if sort == index and direction == 'asc' else 'asc', **selected_filters) }}" aria-label="Sort {{ label }} {{ 'descending' if sort == index and direction == 'asc' else 'ascending' }}">{{ label }} <span aria-hidden="true">{{ ('↓' if direction == 'desc' else '↑') if sort == index else '↕' }}</span></a></th>{% endfor %}</tr></thead>
+        <tbody>{% for row in rows %}<tr>{% for index in columns.primary + columns.secondary %}<td class="{{ 'volunteer-secondary' if columns.primary and index in columns.secondary else '' }} {{ 'volunteer-name' if report.fields[index].name|lower in ['last name', 'first name', 'complete name'] else '' }}">{% if report.fields[index].name == 'Registration status' %}<details class="volunteer-evidence"><summary><span class="volunteer-status {{ row.verification.status|lower|replace(' ', '-') }}">{{ row.verification.status }}</span></summary><div><p>{{ row.verification.reason }}</p>{% for match in row.verification.matches %}<p><strong>{{ match['First Name'] }} {{ match['Last Name'] }}</strong><br>{{ match.evidence }}<br>Registration: {{ match['Registration Code'] }}<br>Ticket: {{ match['Ticket Code'] }}<br>{{ match.ticket_status }} · {{ match.payment_status or 'Payment status not provided' }}</p>{% endfor %}</div></details>{% else %}{{ row.cells[index] or '—' }}{% endif %}</td>{% endfor %}</tr>{% else %}<tr><td colspan="{{ (columns.primary + columns.secondary)|length }}">No volunteer rows match your search.</td></tr>{% endfor %}</tbody>
+    </table></div>
+    <nav class="volunteer-pagination" aria-label="Volunteer roster pages">
+        {% if page > 1 %}<a class="button" href="{{ url_for('volunteers.index', event_id=event.id, q=query, page=page-1, sort=sort, direction=direction, **selected_filters) }}">Previous</a>{% endif %}
+        <span>Page {{ page }} of {{ pages }}</span>
+        {% if page < pages %}<a class="button" href="{{ url_for('volunteers.index', event_id=event.id, q=query, page=page+1, sort=sort, direction=direction, **selected_filters) }}">Next</a>{% endif %}
+    </nav>
+</section>
+{% else %}
+<section class="panel volunteer-empty"><h2>Upload your volunteer list</h2><p>Your volunteer roster will appear here after uploading the Excel workbook.</p></section>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='volunteers.js', v='20261103-auto-filter') }}" defer></script>{% endblock %}
