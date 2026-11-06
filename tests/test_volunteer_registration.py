@@ -147,6 +147,29 @@ class RegistrationUploadTests(unittest.TestCase):
         self.app.config.update(AUTHENTICATION_DISABLED=True, WTF_CSRF_ENABLED=True)
         self.assertEqual(400, self.client.post(self.url + '/registrations').status_code)
 
+    def test_dashboard_registered_volunteers_matches_verification_not_logistics_toggle(self):
+        url = f'/events/{self.event}/dashboard'
+        self.assertEqual(0, self.client.get(url).get_json()['overview']['registered_volunteers'])
+        tickets, registrants = exports()
+        self.upload(tickets, registrants)
+        for query in ('', '?include_volunteers=0&include_transport_volunteers=0'):
+            overview = self.client.get(url + query).get_json()['overview']
+            self.assertEqual(1, overview['registered_volunteers'])
+        page = self.client.get(f'/events/{self.event}').data
+        self.assertIn(b'Registered Volunteers', page)
+        self.assertNotIn(b'Unique Volunteers', page)
+        other = self.client.get(f'/events/{self.fixture.event_b}/dashboard').get_json()
+        self.assertEqual(0, other['overview']['registered_volunteers'])
+        tickets[0].update({'Ticket Status': 'Pre-Assigned', 'Payment Status': 'For Payment Validation'})
+        registrants[0]['Ticket Status'] = 'Pre-Assigned'
+        self.upload(tickets, registrants)
+        self.assertEqual(0, self.client.get(url).get_json()['overview']['registered_volunteers'])
+        tickets, registrants = exports()
+        registrants[0]['Email Address'] = 'wrong@example.test'
+        registrants[0]['Mobile Number'] = ''
+        self.upload(tickets, registrants)
+        self.assertEqual(0, self.client.get(url).get_json()['overview']['registered_volunteers'])
+
     def test_dashboard_shirt_toggle_uses_only_registered_roster_sizes(self):
         tickets, registrants = exports()
         registrants[0]['Shirt Size'] = 'XXL'

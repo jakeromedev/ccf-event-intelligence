@@ -142,7 +142,7 @@
 {% if not active_batch %}
 <aside class="phase1-import-empty">
     {{ icon('imports', 20) }}
-    <div><strong>No active dataset for this event</strong><span>Metrics remain at zero until the three required exports are imported.</span></div>
+    <div><strong>No active dataset for this event</strong><span>Participant metrics remain at zero until the three required exports are imported.</span></div>
     {% if imports_allowed and not public_dashboard|default(false) %}<a class="button secondary" href="{{ url_for('dashboard.event_imports', event_id=event['id']) }}">Open Imports</a>{% endif %}
 </aside>
 {% endif %}
@@ -155,7 +155,7 @@
         </header>
         <div class="phase1-kpi-grid">
             {{ metric_card('Unique Participants', metrics.participants|number, 'users', 'participants', 'Curated participant people') }}
-            {{ metric_card('Unique Volunteers', metrics.volunteers|number, 'person', 'volunteers', 'Curated volunteer people') }}
+            {{ metric_card('Registered Volunteers', metrics.registered_volunteers|number, 'person', 'volunteers', 'Verified registered volunteers from the volunteer roster') }}
             {{ metric_card('Participant Target', (metrics.participant_target|number if metrics.participant_target is not none else '—'), 'chart', 'target', 'Event target') }}
         </div>
     </section>

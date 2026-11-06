@@ -7,6 +7,8 @@ from collections import Counter, defaultdict
 from collections.abc import Mapping
 
 from .curation import normalize_satellite_name
+from .registration_satellites import METRO_SATELLITE_FIELDS, regional_satellite_value
+from .satellite_aliases import CONFIRMED_ALIASES
 from .satellite_settings import (
     MAX_HUB_NAME_LENGTH,
     MAX_SATELLITE_NAME_LENGTH,
@@ -49,6 +51,7 @@ REGISTRATION_SATELLITE_FIELDS = {
     "metro west": "Metro West Hub",
     "metro south": "Metro South Hub",
     "main": "Main Hub",
+    **METRO_SATELLITE_FIELDS,
 }
 
 
@@ -142,7 +145,9 @@ def resolve_registration_satellite(
     source_hub = _clean(registration["b1g_satellite_hub_raw"])
     source_hub_key = _normalized(source_hub, "Hub Name", MAX_HUB_NAME_LENGTH)
     source_field = REGISTRATION_SATELLITE_FIELDS.get(source_hub_key)
-    source_satellite = _clean(_source_data(registration["source_data_json"]).get(source_field))
+    source_data = dict(_source_data(registration["source_data_json"]))
+    source_data["B1g Satellite Hub"] = source_hub
+    source_satellite = _clean(regional_satellite_value(source_data, REGISTRATION_SATELLITE_FIELDS))
 
     if not source_hub or (source_field is not None and not source_satellite):
         return _result(
@@ -150,7 +155,12 @@ def resolve_registration_satellite(
             imported_satellite, MISSING_SATELLITE,
         )
 
-    matching_hubs = hubs_by_name.get(source_hub_key, ())
+    confirmed_alias = CONFIRMED_ALIASES.get(
+        _normalized(source_satellite, "Satellite Name", MAX_SATELLITE_NAME_LENGTH)
+    )
+    matching_hubs = hubs_by_name.get(
+        confirmed_alias[1] if confirmed_alias else source_hub_key, ()
+    )
     if not matching_hubs:
         return _result(
             registration, source_hub, source_satellite, None, None,
@@ -164,7 +174,8 @@ def resolve_registration_satellite(
 
     expected_hub = matching_hubs[0]
     satellite_key = _normalized(
-        source_satellite, "Satellite Name", MAX_SATELLITE_NAME_LENGTH
+        confirmed_alias[0] if confirmed_alias else source_satellite,
+        "Satellite Name", MAX_SATELLITE_NAME_LENGTH
     )
     if satellite_key is None:
         return _result(

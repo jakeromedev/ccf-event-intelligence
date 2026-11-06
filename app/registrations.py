@@ -387,7 +387,7 @@ def _base_sql():
     """
 
 
-def registrations_data(db, event_id, active_batch_id, args):
+def registrations_data(db, event_id, active_batch_id, args, *, export_all=False):
     """Build one page of source registration records inside an Event boundary."""
     batch_scope = resolve_batch_scope(db, event_id, args.get("batch"), active_batch_id)
     columns = registration_columns(db)
@@ -424,7 +424,7 @@ def registrations_data(db, event_id, active_batch_id, args):
     if per_page not in PER_PAGE_OPTIONS:
         per_page = 50
 
-    default_sort = "registration_code"
+    default_sort = "last_name" if export_all else "registration_code"
     requested_sort = args.get("sort")
     sort = requested_sort or default_sort
     if sort not in column_map or not column_map[sort]["sortable"]:
@@ -472,6 +472,8 @@ def registrations_data(db, event_id, active_batch_id, args):
     total = db.execute(
         "SELECT COUNT(*) {} WHERE {}".format(base_sql, where_sql), params
     ).fetchone()[0]
+    if export_all and total > 1048575:
+        raise AdminTableQueryError("Too many rows for one Excel sheet. Narrow the batch or filters and export again.")
     pages = max((total + per_page - 1) // per_page, 1)
     page = min(page, pages)
     offset = (page - 1) * per_page
@@ -479,17 +481,24 @@ def registrations_data(db, event_id, active_batch_id, args):
         '{} AS "{}"'.format(column["expression"], column["key"])
         for column in columns
     )
+    order_by = "{} {}, record.id ASC".format(column_map[sort]["expression"], direction.upper())
+    if export_all:
+        selected_columns += ', record.source_data_json AS export_source_json'
+    if export_all and sort == "last_name":
+        order_by = (
+            "CASE WHEN TRIM(COALESCE(record.last_name, '')) = '' THEN 1 ELSE 0 END, "
+            "LOWER(TRIM(record.last_name)) {}, LOWER(TRIM(record.first_name)) ASC, record.id ASC"
+        ).format(direction.upper())
     rows = db.execute(
         "SELECT record.id AS id, record.batch_id AS batch_id, {columns} "
         "{base} WHERE {where} "
-        "ORDER BY {sort} {direction}, record.id ASC LIMIT ? OFFSET ?".format(
+        "ORDER BY {order_by} LIMIT ? OFFSET ?".format(
             columns=selected_columns,
             base=base_sql,
             where=where_sql,
-            sort=column_map[sort]["expression"],
-            direction=direction.upper(),
+            order_by=order_by,
         ),
-        params + [per_page, offset],
+        params + ([total, 0] if export_all else [per_page, offset]),
     ).fetchall()
 
     summary = db.execute(
@@ -541,6 +550,9 @@ def registrations_data(db, event_id, active_batch_id, args):
                 values["last_reviewed_at"]
             )
         serialized_rows.append(values)
+
+    if export_all:
+        return {"batch": batch_scope, "rows": serialized_rows}
 
     filter_columns = [column for column in columns if column["filterable"]]
     public_columns = [

@@ -674,6 +674,18 @@ def participant_ministry_and_shirt_metrics(db, batch_id):
     }
 
 
+def registered_volunteer_count(event_id):
+    """Count confirmed roster identities, independently of logistics toggles."""
+    from .volunteer_storage import load_snapshot
+    from .volunteer_registration import reconcile
+
+    roster = load_snapshot(event_id)
+    imported = load_snapshot(event_id, registrations=True)
+    if roster is None or imported is None:
+        return 0
+    return reconcile(roster, imported)["counts"]["Registered"]
+
+
 def include_volunteer_shirt_sizes(distribution, event_id, enabled=True):
     """Add verified Registered volunteers using their original roster sizes."""
     from .volunteer_storage import load_snapshot
@@ -1549,6 +1561,7 @@ def event_dashboard_metrics(db, event_id, satellite_query="", satellite_page=1, 
         "overview": {
             "participants": participants,
             "volunteers": volunteers,
+            "registered_volunteers": registered_volunteer_count(event_id),
             "total_registrations": total_registrations,
             "unique_registrants": total_registrations,
             "raw_registrations": raw_registrations,

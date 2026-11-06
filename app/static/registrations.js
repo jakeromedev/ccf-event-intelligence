@@ -1008,6 +1008,39 @@
         return params;
     };
 
+    const exportButton = root.querySelector('[data-export-registrations]');
+    exportButton?.addEventListener('click', async () => {
+        exportButton.disabled = true;
+        exportButton.textContent = 'Exporting…';
+        showUpdateFeedback('Preparing all matching registrations for export…');
+        try {
+            const params = registrationsQueryParams();
+            params.delete('page');
+            params.delete('per_page');
+            params.set('sort', 'last_name');
+            params.set('direction', 'asc');
+            const response = await fetch(`${root.dataset.exportUrl}?${params}`, {credentials: 'same-origin'});
+            if (!response.ok || !response.headers.get('Content-Type')?.includes('spreadsheetml.sheet')) {
+                const payload = await response.json().catch(() => ({}));
+                throw new Error(payload.error || 'Export failed. Check your session and try again.');
+            }
+            const url = URL.createObjectURL(await response.blob());
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `registrations-event-${root.dataset.eventId}.xlsx`;
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+            showUpdateFeedback('Export downloaded with AF and payment status for all matching registrations.');
+        } catch (error) {
+            showUpdateFeedback(error.message || 'Export could not be downloaded.', true);
+        } finally {
+            exportButton.disabled = false;
+            exportButton.textContent = 'Export Excel';
+        }
+    });
+
     const confirmDiscardAttestation = async () => (await window.confirmAction({
         titleText: "Discard unsaved changes?",
         text: "Your unsaved attestation status and remark changes will be lost.",

@@ -10,6 +10,7 @@ import unicodedata
 from collections import Counter, defaultdict
 
 from .normalization import normalize_gender, normalize_life_stage
+from .satellite_aliases import confirmed_alias_directory_id
 from .satellite_datasets import (
     capture_rebuilt_batch_links,
     restore_rebuilt_batch_links,
@@ -128,6 +129,9 @@ def normalize_satellite_name(value, affiliation):
 
 def _satellite_directory_id(db, normalized_name, display_name, source_hubs):
     """Resolve an imported name without guessing between same-name Hub entries."""
+    confirmed = confirmed_alias_directory_id(db, normalized_name)
+    if confirmed is not None:
+        return confirmed
     for source_hub, _count in source_hubs.most_common():
         matched = db.execute(
             """

@@ -3775,6 +3775,62 @@ class EventIntegrationTests(unittest.TestCase):
         self.assertNotIn("Icp Hub", result.rows[1])
         self.assertEqual("B1G Hong Kong", result.rows[1]["Specify Icp Hub"])
 
+    def test_numbered_metro_columns_preserve_distinct_answers(self):
+        from app.importer import normalize_export_rows
+        from app.registration_satellites import METRO_SATELLITE_FIELDS
+
+        headers = list(REGISTRANT_EXPANDED_REGIONAL_B1G_FIELDS) + list(METRO_SATELLITE_FIELDS.values())
+        for hub, column in METRO_SATELLITE_FIELDS.items():
+            with self.subTest(hub=hub):
+                row = dict.fromkeys(headers, "")
+                row.update({"Bg Satellite Hub": hub, column: "B1G Selected"})
+                # Other questions must remain separate, even when populated.
+                other = next(value for value in METRO_SATELLITE_FIELDS.values() if value != column)
+                row[other] = "B1G Other"
+                _, normalized = normalize_export_rows(headers, [(2, row)])
+                self.assertEqual("B1G Selected", normalized[0][1]["B1g Satellite"])
+                self.assertEqual("B1G Other", normalized[0][1][other])
+
+    def test_repair_missed_metro_answer_is_previewable_and_idempotent(self):
+        import json
+        from app.registration_satellite_repair import repair_registration_satellites
+
+        batch_id = self._process(self.event_a)
+        with self.app.app_context():
+            db = get_db()
+            row = dict.fromkeys(REGISTRANT_EXPANDED_REGIONAL_B1G_FIELDS, "")
+            row.update({"Bg Satellite Hub": "Metro East 1", "Metro East  Hub": "B1G Binangonan"})
+            db.execute(
+                "UPDATE registrants SET b1g_satellite_raw = NULL, satellite_name = NULL, "
+                "b1g_satellite_hub_raw = 'Metro East 1', source_data_json = ? "
+                "WHERE batch_id = ? AND ticket_code = 'T-LOCAL'",
+                (json.dumps(row), batch_id),
+            )
+            preview = repair_registration_satellites(db, batch_id)
+            self.assertEqual(1, preview["recoverable_records"])
+            self.assertIsNone(db.execute(
+                "SELECT satellite_name FROM registrants WHERE batch_id = ? AND ticket_code = 'T-LOCAL'",
+                (batch_id,),
+            ).fetchone()["satellite_name"])
+            self.assertEqual(1, repair_registration_satellites(db, batch_id, apply=True)["recoverable_records"])
+            self.assertEqual(0, repair_registration_satellites(db, batch_id, apply=True)["recoverable_records"])
+            self.assertEqual("B1G Binangonan", db.execute(
+                "SELECT satellite_name FROM registrants WHERE batch_id = ? AND ticket_code = 'T-LOCAL'",
+                (batch_id,),
+            ).fetchone()["satellite_name"])
+
+    def test_legacy_metro_hub_recovers_only_an_unambiguous_answer(self):
+        from app.importer import normalize_export_rows
+        from app.registration_satellites import METRO_SATELLITE_FIELDS
+
+        headers = list(REGISTRANT_EXPANDED_REGIONAL_B1G_FIELDS) + list(METRO_SATELLITE_FIELDS.values())
+        for second_answer, expected in (("", "B1G Binangonan"), ("B1G Other", "")):
+            row = dict.fromkeys(headers, "")
+            row.update({"Bg Satellite Hub": "Metro East", "Metro East  Hub": "B1G Binangonan",
+                        "Metro East   Hub": second_answer})
+            _, normalized = normalize_export_rows(headers, [(2, row)])
+            self.assertEqual(expected, normalized[0][1]["B1g Satellite"])
+
     def test_regional_b1g_registrants_process_regional_satellites(self):
         base = {
             "Event Name": "Event One", "Event Slug": "event-1", "Ticket Status": "Assigned",

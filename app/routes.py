@@ -61,6 +61,7 @@ from .registrations import (
     update_attestation_verification,
     update_facebook_group_membership,
 )
+from .registration_export import registration_workbook
 from .registrant_satellite_assignments import (
     RegistrantSatelliteAssignmentError,
     reset_manual_satellite_assignment,
@@ -490,6 +491,27 @@ def event_registrations_data(event_id):
     except AdminTableQueryError as exc:
         return jsonify({"error": str(exc)}), 400
     return jsonify(result)
+
+
+@bp.get("/events/<int:event_id>/registrations/export")
+@registrations_access_required
+def export_registrations(event_id):
+    db = get_db()
+    get_event_or_404(event_id)
+    batch = active_batch(db, event_id)
+    try:
+        result = registrations_data(db, event_id, batch["id"] if batch else None,
+                                    request.args, export_all=True)
+    except AdminTableQueryError as exc:
+        return jsonify({"error": str(exc)}), 400
+    response = send_file(
+        registration_workbook(result["rows"]), as_attachment=True,
+        download_name=f"registrations-event-{event_id}.xlsx",
+        mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        max_age=0,
+    )
+    response.headers["Cache-Control"] = "private, no-store"
+    return response
 
 
 @bp.get("/events/<int:event_id>/registrations/<int:registrant_id>/attestation/history")

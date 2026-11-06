@@ -107,6 +107,7 @@ REGISTRATION_ENDPOINT_CAPABILITIES = {
     "dashboard.event_dashboard_api": CAPABILITY_VIEW_DASHBOARD,
     "dashboard.event_registrations": CAPABILITY_VIEW_REGISTRATIONS,
     "dashboard.event_registrations_data": CAPABILITY_VIEW_REGISTRATIONS,
+    "dashboard.export_registrations": CAPABILITY_VIEW_REGISTRATIONS,
     "dashboard.event_satellites": CAPABILITY_VIEW_SATELLITES,
     "dashboard.event_satellite_registrants": CAPABILITY_VIEW_SATELLITES,
     "dashboard.export_satellite_registrants": CAPABILITY_VIEW_SATELLITES,

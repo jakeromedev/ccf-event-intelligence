@@ -1425,7 +1425,8 @@ class RegistrationsIntegrationTests(unittest.TestCase):
             rule.rule for rule in self.app.url_map.iter_rules()
             if "/registrations" in rule.rule
         }
-        self.assertFalse(any("export" in route or "download" in route for route in registration_routes))
+        self.assertEqual(["/events/<int:event_id>/registrations/export"],
+                         [route for route in registration_routes if "export" in route or "download" in route])
 
         self.assertEqual(
             403,

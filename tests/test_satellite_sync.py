@@ -189,6 +189,69 @@ class SatelliteSyncAnalysisTests(unittest.TestCase):
         self.assertIsNotNone(match, response.data.decode(errors="replace"))
         return response, match.group(1).decode()
 
+    def test_numbered_metro_source_column_is_ready_to_sync(self):
+        hub_id = self._hub("Metro East 1", "within_metro_manila")
+        canonical_id = self._directory(hub_id, "B1G Binangonan")
+        self._evidence(source_hub="Metro East 1", imported_name="B1G Binangonan")
+        with self.app.app_context():
+            db = get_db()
+            db.execute("UPDATE registrants SET source_data_json = ? WHERE batch_id = ?", (
+                json.dumps({"Metro East  Hub": "B1G Binangonan", "Metro East   Hub": "B1G Other"}),
+                self.batch_id,
+            ))
+            db.commit()
+        entry = self._analyze()["entries"][0]
+        self.assertEqual(READY_TO_SYNC, entry["status"])
+        self.assertEqual(canonical_id, entry["canonical_satellite"]["id"])
+
+    def test_confirmed_east_ortigas_alias_preview_apply_and_repeat(self):
+        from app.satellite_aliases import link_confirmed_satellite_aliases
+        from app.curation import _satellite_directory_id
+        from collections import Counter
+
+        hub = self._hub("Metro East 2", "within_metro_manila")
+        target = self._directory(hub, "B1G East Ortigas (Cainta)")
+        imported = self._evidence(source_hub="Metro East", imported_name="B1G East Ortigas")
+        with self.app.app_context():
+            db = get_db()
+            self.assertEqual(1, link_confirmed_satellite_aliases(db, self.batch_id)["alias_links"])
+            self.assertIsNone(db.execute("SELECT directory_id FROM satellites WHERE id = ?", (imported,)).fetchone()["directory_id"])
+            self.assertEqual(1, link_confirmed_satellite_aliases(db, self.batch_id, apply=True)["alias_links"])
+            self.assertEqual(target, db.execute("SELECT directory_id FROM satellites WHERE id = ?", (imported,)).fetchone()["directory_id"])
+            self.assertEqual(0, link_confirmed_satellite_aliases(db, self.batch_id, apply=True)["alias_links"])
+            self.assertEqual(target, _satellite_directory_id(db, "b1g east ortigas", "B1G East Ortigas", Counter({"Metro East": 1})))
+
+    def test_sync_resolves_confirmed_alias_with_legacy_hub(self):
+        hub = self._hub("Metro East 2", "within_metro_manila")
+        target = self._directory(hub, "B1G East Ortigas (Cainta)")
+        self._evidence(source_hub="Metro East", imported_name="B1G East Ortigas")
+        with self.app.app_context():
+            db = get_db()
+            db.execute("UPDATE registrants SET source_data_json = ? WHERE batch_id = ?",
+                       (json.dumps({"Metro East  Hub": "B1G East Ortigas"}), self.batch_id))
+            db.commit()
+        entry = self._analyze()["entries"][0]
+        self.assertEqual(READY_TO_SYNC, entry["status"])
+        self.assertEqual(target, entry["canonical_satellite"]["id"])
+        self.assertEqual("Metro East", entry["source_hub"])
+
+    def test_confirmed_alias_requires_unique_target_and_preserves_configured_link(self):
+        from app.satellite_aliases import link_confirmed_satellite_aliases
+
+        other_hub = self._hub("Metro East 1", "within_metro_manila")
+        other = self._directory(other_hub, "B1G Other")
+        imported = self._evidence(imported_name="B1G East Ortigas", directory_id=other)
+        with self.app.app_context():
+            with self.assertRaisesRegex(ValueError, "missing or ambiguous"):
+                link_confirmed_satellite_aliases(get_db(), self.batch_id, apply=True)
+        hub = self._hub("Metro East 2", "within_metro_manila")
+        self._directory(hub, "B1G East Ortigas (Cainta)")
+        with self.app.app_context():
+            db = get_db()
+            with self.assertRaisesRegex(ValueError, "different configured Hub"):
+                link_confirmed_satellite_aliases(db, self.batch_id, apply=True)
+            self.assertEqual(other, db.execute("SELECT directory_id FROM satellites WHERE id = ?", (imported,)).fetchone()["directory_id"])
+
     def test_exact_match_is_ready_and_analysis_is_read_only(self):
         hub_id = self._hub("Mindanao South")
         canonical_id = self._directory(hub_id, "B1G Tagum")

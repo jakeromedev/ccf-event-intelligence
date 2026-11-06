@@ -12,6 +12,7 @@ from .classifier import classify_affiliation, clean
 from .curation import rebuild_batch_curation
 from .satellite_datasets import remap_satellite_dataset_links
 from .normalization import normalize_registration_type
+from .registration_satellites import METRO_SATELLITE_FIELDS, regional_satellite_value
 
 
 REGISTRANT_CORE_HEADERS = {
@@ -54,7 +55,7 @@ REGISTRANT_OPTIONAL_REGIONAL_SATELLITE_HEADERS = (
     "Metro West Hub",
     "Metro South Hub",
     "Main Hub",
-)
+) + tuple(METRO_SATELLITE_FIELDS.values())
 
 REGISTRANT_HEADER_ALIASES = {
     "Bg Satellite Hub": "B1g Satellite Hub",
@@ -194,17 +195,10 @@ def normalize_export_rows(headers, numbered_rows):
             if header != "Specify Icp Hub"
         }
         hub_columns["icp"] = "Specify Icp Hub"
+        hub_columns.update(METRO_SATELLITE_FIELDS)
 
         for _row_number, row in numbered_rows:
-            hub = clean(row.get("B1g Satellite Hub"))
-            regional_values = [
-                clean(row.get(header))
-                for header in regional_headers
-                if clean(row.get(header))
-            ]
-            satellite = clean(row.get(hub_columns.get(hub.casefold(), "")))
-            if not satellite and len(regional_values) == 1:
-                satellite = regional_values[0]
+            satellite = regional_satellite_value(row, hub_columns, fallback=True)
             row["B1g Satellite"] = satellite
             row.setdefault("Specify B1g Satellite", "")
 

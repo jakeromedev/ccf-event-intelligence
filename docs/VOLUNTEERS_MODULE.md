@@ -35,7 +35,10 @@ saved; retain the source workbook for future updates. Snapshots and backups
 contain personal information. Responses use `private, no-store`.
 
 There are no volunteer create, edit, or delete controls. Uploads do not change
-registration batches, deduplicate people, or feed dashboard volunteer counts.
+registration batches or deduplicate people. The dashboard's Registered Volunteers
+card counts roster identities verified as Registered against the current paired
+registration exports. It excludes pending, uncertain, and unmatched records and
+is independent of the shirt-size and transportation toggles.
 
 ## Registration verification
 

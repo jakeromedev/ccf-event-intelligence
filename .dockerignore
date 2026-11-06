@@ -3,7 +3,8 @@
 .venv
 instance
 tests
-scripts
+scripts/*
+!scripts/repair_registration_satellites.py
 __pycache__
 *.pyc
 *.pyo
