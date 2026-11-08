@@ -243,9 +243,16 @@ def upload_registrations(event_id):
             raise RegistrationImportError("Upload the Excel volunteer roster first.")
         tickets, registrants = request.files.get("tickets"), request.files.get("registrants")
         if tickets is None or registrants is None or not tickets.filename or not registrants.filename:
-            raise RegistrationImportError("Select both Generated Tickets and Registrants CSV files.")
+            raise RegistrationImportError("Select Generated Tickets and either Registrants or Buyers CSV files.")
         imported = parse_exports(tickets.stream.read(MAX_BYTES + 1), tickets.filename,
                                  registrants.stream.read(MAX_BYTES + 1), registrants.filename, event["name"])
+        if imported.get("source_type") == "buyers":
+            previous = load_snapshot(event_id, registrations=True) or {}
+            previous_records = {row["Ticket Code"]: row for row in previous.get("records", [])}
+            for row in imported["records"]:
+                prior = previous_records.get(row["Ticket Code"])
+                if prior:
+                    row["transportation"] = prior.get("transportation", row["transportation"])
         imported["uploaded_by"] = current_user.username if current_user.is_authenticated else "Local operator"
         save_snapshot(event_id, imported, registrations=True)
     except RegistrationImportError as exc:

@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_page_header.html" import render_application_header %}
 {% block title %}Manage Transportation · {{ app_name }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261023-ui') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261109-filters') }}">{% endblock %}
 {% block application_header_page %}{{ render_application_header('Transportation', 'Manage outbound and return travel arrangements.') }}{% endblock %}
 {% block page_header %}{% endblock %}
 {% block content %}
@@ -11,28 +11,34 @@
         <div><p class="eyebrow">Travel Logistics</p><h1>Manage Transportation</h1><p>Manage participant travel arrangements for outbound and return trips.</p></div>
         <a class="button secondary" href="{{ url_for('dashboard.event_overview', event_id=event.id) }}#dashboard-transportation">Back to Dashboard</a>
     </header>
+    <form action="{{ url_for('transportation.import_workbook', event_id=event.id) }}" method="post" enctype="multipart/form-data" data-transportation-import>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label>Import transportation updates <input type="file" name="workbook" accept=".xlsx" required></label>
+        <button type="submit" class="button primary">Import and download</button>
+        <p>Uses updated trips in columns J/K. Only mode changes create history. Unrecognized, duplicate, or unmatched entries are skipped.</p>
+        <p role="status" data-import-status></p>
+    </form>
     <dl class="transportation-overview" aria-label="Overview of the entire active import">
         <div><dt>Total participants</dt><dd>{{ population|number }}<small>Entire active import</small></dd></div>
-        {% for trip, label in [('to_mmrc', 'Outbound assignments'), ('from_mmrc', 'Return assignments')] %}
+        {% for trip, label in [('to_mmrc', 'From CCF assignments'), ('from_mmrc', 'From MMRC assignments')] %}
         <div><dt>{{ label }}</dt><dd>{{ overview[trip].assigned|number }} <span>/ {{ population|number }}</span><small>{{ overview[trip].missing|number }} not reported · {{ overview[trip].conflicting|number }} conflicting</small></dd></div>
         {% endfor %}
         <div><dt>Manually updated records</dt><dd>{{ overview.updated|number }}<small>Any saved change, including resets</small></dd></div>
     </dl>
     <form method="get" class="transportation-filters" role="search" data-transportation-filters>
         <label class="transportation-search"><span>Search participants</span><span class="transportation-search-input">{{ icon('search', 18) }}<input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Search name, email, registration code, or satellite"><button type="button" data-clear-search aria-label="Clear search" title="Clear search" hidden>{{ icon('close', 16) }}</button></span></label>
-        <label><span>Trip</span><select name="direction"><option value="all">Either trip</option>{% for key, label in trip_labels.items() %}<option value="{{ key }}" {{ 'selected' if direction == key else '' }}>{{ 'Outbound' if key == 'to_mmrc' else 'Return' }}</option>{% endfor %}</select></label>
-        <label><span>Mode</span><select name="mode"><option value="all">All modes</option>{% for key, label in mode_labels.items() %}<option value="{{ key }}" {{ 'selected' if mode == key else '' }}>{{ label }}</option>{% endfor %}</select></label>
-        <label><span>Source</span><select name="source"><option value="all">All sources</option><option value="manual" {{ 'selected' if source == 'manual' else '' }}>Manually updated</option><option value="imported" {{ 'selected' if source == 'imported' else '' }}>Imported</option></select></label>
+        <label><span>Trip</span><select name="direction"><option value="all">Either trip</option>{% for key, label in trip_labels.items() %}<option value="{{ key }}" {{ 'selected' if direction == key else '' }}>{{ 'From CCF' if key == 'to_mmrc' else 'From MMRC' }}</option>{% endfor %}</select></label>
+        <label><span>Mode</span><select name="mode"><option value="all">All modes</option>{% for key, label in mode_labels.items() if key in ["bus", "carpool", "public_transportation"] %}<option value="{{ key }}" {{ 'selected' if mode == key else '' }}>{{ label }}</option>{% endfor %}</select></label>
+        <label class="transportation-history-filter"><input type="checkbox" name="has_history" value="1" {% if has_history %}checked{% endif %}><span>Has Update History</span></label>
         <label class="transportation-page-size"><span>Rows</span><select name="per_page">{% for size in (25, 50, 100) %}<option value="{{ size }}" {{ 'selected' if per_page == size else '' }}>{{ size }}</option>{% endfor %}</select></label>
-        <button class="button primary" type="submit">Apply filters</button>
         {% if filtered %}<a href="{{ url_for('transportation.manage', event_id=event.id) }}">Clear filters</a>{% endif %}
     </form>
-    {% if filtered %}<div class="transportation-filter-tags" aria-label="Applied filters"><span>Applied:</span>{% if query %}<span>Search: {{ query }}</span>{% endif %}{% if direction != 'all' %}<span>{{ 'Outbound' if direction == 'to_mmrc' else 'Return' }}</span>{% endif %}{% if mode != 'all' %}<span>{{ mode_labels[mode] }}</span>{% endif %}{% if source != 'all' %}<span>{{ 'Manual' if source == 'manual' else 'Imported' }}</span>{% endif %}</div>{% endif %}
+    {% if filtered %}<div class="transportation-filter-tags" aria-label="Applied filters"><span>Applied:</span>{% if query %}<span>Search: {{ query }}</span>{% endif %}{% if direction != 'all' %}<span>{{ 'From CCF' if direction == 'to_mmrc' else 'From MMRC' }}</span>{% endif %}{% if mode != 'all' %}<span>{{ mode_labels[mode] }}</span>{% endif %}{% if source != 'all' %}<span>{{ 'Manual' if source == 'manual' else 'Imported' }}</span>{% endif %}</div>{% endif %}
     <p class="transportation-feedback" data-transportation-feedback role="status" tabindex="-1" hidden></p>
     <div class="transportation-result-summary"><strong>{{ total|number }} {{ 'result' if total == 1 else 'results' }}{% if total %}<small>Showing {{ ((page - 1) * per_page + 1)|number }}–{{ ([page * per_page, total]|min)|number }}</small>{% endif %}</strong><span>{{ population|number }} people in the active import · Last update times in Manila</span></div>
     {% if rows %}
     <div class="transportation-table-wrap" role="region" aria-label="Participant transportation" tabindex="0">
-        <table class="transportation-table"><thead><tr><th scope="col">Participant</th><th scope="col">Satellite</th><th scope="col">Outbound<small>CCF → MMRC</small></th><th scope="col">Return<small>MMRC → CCF</small></th><th scope="col">Last update</th><th scope="col">Actions</th></tr></thead><tbody>
+        <table class="transportation-table"><thead><tr><th scope="col">Participant</th><th scope="col">Satellite</th><th scope="col">From CCF<small>CCF → MMRC</small></th><th scope="col">From MMRC<small>MMRC → CCF</small></th><th scope="col">Last update</th><th scope="col">Actions</th></tr></thead><tbody>
         {% for row in rows %}<tr>
             <td class="transportation-person-cell"><strong>{{ row.name }}</strong><small>{{ row.email or 'Email not reported' }}</small><small class="transportation-code">{{ row.codes }}</small></td>
             <td>{{ row.satellite }}</td>
@@ -61,7 +67,7 @@
             <legend class="visually-hidden">Trip selections</legend>
             <div class="transportation-trip-fields">
             {% for key, label in trip_labels.items() %}<div class="transportation-trip">
-                <label for="transportation-{{ key }}">{{ 'Outbound' if key == 'to_mmrc' else 'Return' }} <small>{{ label }}</small></label>
+                <label for="transportation-{{ key }}">{{ 'From CCF' if key == 'to_mmrc' else 'From MMRC' }} <small>{{ label }}</small></label>
                 <p class="transportation-current" data-current="{{ key }}"></p>
                 <details><summary>Imported answer</summary><p data-imported="{{ key }}"></p></details>
                 <select id="transportation-{{ key }}" data-trip="{{ key }}" aria-describedby="transportation-help-{{ key }}">
@@ -79,4 +85,4 @@
     </form>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='transportation.js', v='20261023-ui') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='transportation.js', v='20261109-filters') }}" defer></script>{% endblock %}

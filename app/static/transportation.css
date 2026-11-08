@@ -1,4 +1,12 @@
-.transportation-page { padding: 20px; margin-bottom: 24px; min-width: 0; }
+.transportation-page { padding: 24px; margin-bottom: 24px; min-width: 0; border-radius: 16px; }
+[data-transportation-import] { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; padding: 20px; margin-bottom: 24px; border: 1px dashed #cdb9ae; border-radius: 12px; background: #fcf8f4; }
+[data-transportation-import] label { flex: 1; min-width: 220px; font-size: 13px; font-weight: 600; }
+[data-transportation-import] input[type=file] { display: block; margin-top: 10px; max-width: 100%; font-size: 12px; }
+[data-transportation-import] input::file-selector-button { padding: 8px 12px; margin-right: 10px; border: 1px solid #dbc9bc; border-radius: 6px; background: white; cursor: pointer; }
+[data-transportation-import] p { flex-basis: 100%; margin: 0; color: #675d57; font-size: 12px; line-height: 1.6; }
+[data-import-status]:empty { display: none; }
+.transportation-filters .transportation-history-filter { display: flex; align-items: center; gap: 8px; min-height: 38px; white-space: nowrap; }
+.transportation-history-filter input[type=checkbox] { width: 16px; height: 16px; min-height: 0; margin: 0; accent-color: var(--b1g-burgundy); }
 .transportation-page [hidden], .transportation-dialog [hidden] { display: none !important; }
 .transportation-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; padding-bottom: 16px; }
 .transportation-heading .eyebrow, .transportation-dialog .eyebrow { margin: 0 0 4px; font-size: 10px; }
@@ -13,7 +21,7 @@
 .transportation-overview dd { margin: 3px 0; font-size: 23px; line-height: 1.3; font-weight: 700; color: var(--b1g-burgundy); font-variant-numeric: tabular-nums; }
 .transportation-overview dd span { font-size: 12px; color: #675d57; font-weight: 400; }
 .transportation-overview small { margin-top: 3px; font-size: 10px; font-weight: 400; line-height: 1.5; color: #675d57; display: block; }
-.transportation-filters { display: grid; grid-template-columns: minmax(240px, 2fr) minmax(115px, 1fr) minmax(150px, 1.2fr) minmax(130px, 1fr) 66px auto; align-items: end; gap: 10px; }
+.transportation-filters { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(110px, 1fr) minmax(150px, 1fr) auto 66px; align-items: end; gap: 12px; padding: 18px; background: #f8f5f2; border-radius: 12px; }
 .transportation-filters label { display: grid; gap: 5px; min-width: 0; color: #514740; font-size: 11px; font-weight: 600; }
 .transportation-filters input, .transportation-filters select, .transportation-dialog select, .transportation-dialog textarea { box-sizing: border-box; width: 100%; min-height: 38px; padding: 8px 10px; border: 1px solid #cbbeb2; border-radius: 6px; background: #fff; font: inherit; color: #322b27; }
 .transportation-filters > a { font-size: 12px; align-self: center; color: var(--b1g-red); }

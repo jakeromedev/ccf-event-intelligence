@@ -38,6 +38,29 @@ def roster():
 
 
 class RegistrationMatchingTests(unittest.TestCase):
+    def test_buyers_link_by_reference_and_reject_uncertain_payment(self):
+        tickets, _ = exports()
+        tickets[0]["Buyer Reference Number"] = "B1"
+        buyers = [{"Event Name": "Event A (Volunteers)", "Slug": "volunteers-a",
+                   "Buyer Reference Number": "B1", "Buyer Name": "Ana Alba",
+                   "Email Address": "ana@example.test", "Mobile Number": "09171234567",
+                   "Payment Status": "Payment Validated"}]
+        imported = parse(tickets, buyers)
+        self.assertEqual("buyers", imported["source_type"])
+        self.assertEqual("T1", imported["records"][0]["Ticket Code"])
+        self.assertEqual("Registered", reconcile(roster(), imported)["results"][2]["status"])
+        buyers[0]["Payment Status"] = "For Payment Validation"
+        self.assertEqual("Needs review", parse(tickets, buyers)["records"][0]["status"])
+        tickets[0].update({"Ticket Status": "Pre-Assigned", "Payment Status": "For Payment Validation"})
+        self.assertEqual("Pending validation", parse(tickets, buyers)["records"][0]["status"])
+        tickets.append(dict(tickets[0], **{"Ticket Code": "T2"}))
+        self.assertTrue(all(r["status"] == "Needs review" for r in parse(tickets, buyers)["records"]))
+        with self.assertRaises(RegistrationImportError):
+            parse(tickets, buyers + buyers)
+        buyers[0]["Buyer Reference Number"] = "Missing"
+        with self.assertRaises(RegistrationImportError):
+            parse(tickets, buyers)
+
     def test_verified_pending_and_unassigned_tickets(self):
         tickets, registrants = exports()
         tickets.append(dict(tickets[0], **{"Ticket Code": "Unused", "Ticket Status": "Available", "Payment Status": ""}))
@@ -141,7 +164,7 @@ class RegistrationUploadTests(unittest.TestCase):
 
     def test_missing_files_auth_and_csrf(self):
         response = self.client.post(self.url + '/registrations', follow_redirects=True)
-        self.assertIn(b'Select both', response.data)
+        self.assertIn(b'Select Generated Tickets', response.data)
         self.app.config.update(AUTHENTICATION_DISABLED=False)
         self.assertEqual(302, self.client.post(self.url + '/registrations').status_code)
         self.app.config.update(AUTHENTICATION_DISABLED=True, WTF_CSRF_ENABLED=True)

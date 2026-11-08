@@ -4,7 +4,7 @@ import json
 import math
 from collections import defaultdict
 
-from flask import Blueprint, abort, current_app, flash, jsonify, render_template, request, url_for
+from flask import Blueprint, abort, current_app, flash, jsonify, render_template, request, url_for, send_file
 from flask_login import current_user
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -24,6 +24,35 @@ MODE_LABELS = {
     "other": "Other", "unreported": "Not reported", "conflicting": "Conflicting answers",
 }
 TRIP_LABELS = {"to_mmrc": "CCF → MMRC", "from_mmrc": "MMRC → CCF"}
+
+
+@bp.post("/events/<int:event_id>/transportation/import")
+def import_workbook(event_id):
+    from .transportation_import import import_transportation_workbook
+    from werkzeug.utils import secure_filename
+
+    _event(event_id)
+    upload = request.files.get("workbook")
+    if not upload or not upload.filename.lower().endswith(".xlsx"):
+        return jsonify(error="Choose a TOS .xlsx workbook."), 400
+    db = get_db()
+    try:
+        output, counts = import_transportation_workbook(
+            db, event_id, current_user.id, upload.read(5 * 1024 * 1024 + 1),
+        )
+        response = send_file(output, as_attachment=True,
+                             download_name=secure_filename(upload.filename) or "TOS.xlsx",
+                             mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        response.headers["X-Import-Summary"] = json.dumps(counts)
+        db.commit()
+        return response
+    except TransportationError as exc:
+        db.rollback()
+        return jsonify(error=str(exc)), 400
+    except Exception:
+        db.rollback()
+        current_app.logger.exception("transportation_import_failed")
+        return jsonify(error="The workbook could not be processed. No changes were saved."), 500
 
 
 @bp.before_request
@@ -124,6 +153,7 @@ def manage(event_id):
     direction = request.args.get("direction", "all")
     mode = request.args.get("mode", "all")
     source = request.args.get("source", "all")
+    has_history = request.args.get("has_history") == "1"
     if direction not in ("all", *DIRECTIONS) or mode not in ("all", *MODE_LABELS) or source not in ("all", "manual", "imported"):
         abort(400, "Invalid transportation filter.")
     try:
@@ -147,7 +177,7 @@ def manage(event_id):
     directions = DIRECTIONS if direction == "all" else (direction,)
     rows = [row for row in rows if (
         not query or query.casefold() in " ".join(row[key] for key in ("name", "email", "codes", "satellite")).casefold()
-    ) and any(
+    ) and (not has_history or row["updated_at"] is not None) and any(
         (mode == "all" or row["trips"][trip]["mode"] == mode)
         and (source == "all" or row["trips"][trip]["source"] == source)
         for trip in directions
@@ -155,15 +185,15 @@ def manage(event_id):
     total = len(rows)
     pages = max(1, math.ceil(total / per_page))
     page = min(page, pages)
-    params = dict(q=query, direction=direction, mode=mode, source=source, per_page=per_page)
+    params = dict(q=query, direction=direction, mode=mode, has_history="1" if has_history else "", per_page=per_page)
     return render_template(
         "transportation.html", event=event, active_batch=batch,
         rows=rows[(page - 1) * per_page:page * per_page], population=population, total=total,
-        page=page, pages=pages, query=query, direction=direction, mode=mode, source=source, overview=overview,
+        page=page, pages=pages, query=query, direction=direction, mode=mode, source=source, has_history=has_history, overview=overview,
         per_page=per_page, mode_labels=MODE_LABELS, trip_labels=TRIP_LABELS,
         previous_url=url_for("transportation.manage", event_id=event_id, page=page-1, **params) if page > 1 else None,
         next_url=url_for("transportation.manage", event_id=event_id, page=page+1, **params) if page < pages else None,
-        filtered=bool(query or direction != "all" or mode != "all" or source != "all"),
+        filtered=bool(query or direction != "all" or mode != "all" or has_history),
     )
 
 

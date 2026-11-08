@@ -23,10 +23,10 @@
         <form method="post" action="{{ url_for('volunteers.upload_registrations', event_id=event.id) }}" enctype="multipart/form-data" class="volunteer-upload-form">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <div><label for="volunteer-ticket-file">Generated Tickets CSV</label><input id="volunteer-ticket-file" type="file" name="tickets" accept=".csv,text/csv" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
-            <div><label for="volunteer-registrant-file">Registrants CSV</label><input id="volunteer-registrant-file" type="file" name="registrants" accept=".csv,text/csv" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
+            <div><label for="volunteer-registrant-file">Registrants or Buyers CSV</label><input id="volunteer-registrant-file" type="file" name="registrants" accept=".csv,text/csv" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
             <button class="button primary" type="submit" {% if not import_mutations_allowed %}disabled{% endif %}>Import & verify</button>
         </form>
-        <p class="volunteer-registration-help">Upload both exports from this Event together, up to 10 MB each. Matching uses names plus email or phone. Registered means an assigned ticket with validated payment. Uncertain matches need review.</p>
+        <p class="volunteer-registration-help">Upload Generated Tickets with either Registrants or Buyers from this Event, up to 10 MB each. Buyers are linked by Buyer Reference Number; multiple-ticket purchases need review. Matching uses names plus email or phone. Registered means an assigned ticket with validated payment. Uncertain matches need review.</p>
         {% if registration_import %}<p class="volunteer-registration-help">{{ registration_import.ticket_filename }} + {{ registration_import.registrant_filename }}<br>{{ registration_import.registrant_count }} registrants · {{ registration_import.ticket_count }} generated tickets · {{ registration_import.unlinked_tickets }} tickets without registrants</p>{% endif %}
     </details>
     {% if verification %}<div class="volunteer-registration-counts" aria-label="Registration verification totals">{% for status, count in verification.counts.items() %}<span class="volunteer-status {{ status|lower|replace(' ', '-') }}">{{ count }} {{ status }}</span>{% endfor %}</div>

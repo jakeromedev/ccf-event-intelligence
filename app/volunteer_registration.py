@@ -56,7 +56,44 @@ def read_csv(content, filename, required):
 def parse_exports(ticket_content, ticket_filename, registrant_content, registrant_filename, event_name):
     tickets = read_csv(ticket_content, ticket_filename, {
         "Event Name", "Slug", "Ticket Code", "Ticket Name", "Ticket Status", "Payment Status"})
-    registrants = read_csv(registrant_content, registrant_filename, {
+    source_rows = read_csv(registrant_content, registrant_filename, {"Event Name"})
+    buyer_export = "Buyer Reference Number" in source_rows[0] and "Registration Code" not in source_rows[0]
+    buyer_issues = {}
+    if buyer_export:
+        buyers = read_csv(registrant_content, registrant_filename, {
+            "Event Name", "Slug", "Buyer Reference Number", "Buyer Name", "Email Address", "Mobile Number", "Payment Status"})
+        refs = [row["Buyer Reference Number"] for row in buyers]
+        if "" in refs or len(refs) != len(set(refs)):
+            raise RegistrationImportError("Buyers contains blank or duplicate Buyer Reference Numbers.")
+        if any("Buyer Reference Number" not in row for row in tickets):
+            raise RegistrationImportError("Generated Tickets must include Buyer Reference Number.")
+        grouped = defaultdict(list)
+        for ticket in tickets:
+            if ticket["Buyer Reference Number"]:
+                grouped[ticket["Buyer Reference Number"]].append(ticket)
+        if set(grouped) != set(refs):
+            raise RegistrationImportError("Buyer references do not match. Upload matching Generated Tickets and Buyers exports.")
+        registrants = []
+        for buyer in buyers:
+            ref = buyer["Buyer Reference Number"]
+            for ticket in grouped[ref]:
+                code = "Buyer {} / {}".format(ref, ticket["Ticket Code"])
+                row = {"Event Name": buyer["Event Name"], "Event Slug": buyer["Slug"],
+                       "Registration Code": code, "Ticket Code": ticket["Ticket Code"],
+                       "Ticket Status": ticket["Ticket Status"], "First Name": buyer["Buyer Name"],
+                       "Last Name": "", "Email Address": buyer["Email Address"],
+                       "Mobile Number": buyer["Mobile Number"], "Buyer Reference Number": ref}
+                issues = []
+                if len(grouped[ref]) != 1:
+                    issues.append("Buyer purchased multiple tickets; individual registrants need verification.")
+                if normalized(buyer["Payment Status"]) != normalized(ticket["Payment Status"]):
+                    issues.append("Payment status differs between exports.")
+                if ticket.get("Buyer Name") and normalized(ticket["Buyer Name"]) != normalized(buyer["Buyer Name"]):
+                    issues.append("Buyer name differs between exports.")
+                buyer_issues[code] = " ".join(issues)
+                registrants.append(row)
+    else:
+        registrants = read_csv(registrant_content, registrant_filename, {
         "Event Name", "Event Slug", "Registration Code", "Ticket Code", "Ticket Status",
         "First Name", "Last Name", "Email Address", "Mobile Number"})
     names = {normalized(row["Event Name"]) for row in tickets + registrants}
@@ -83,10 +120,15 @@ def parse_exports(ticket_content, ticket_filename, registrant_content, registran
             header: row.get(header, "")
             for headers in IMPORT_HEADERS.values() for header in headers
         }
+        if buyer_export:
+            record["Buyer Reference Number"] = row["Buyer Reference Number"]
+            record["identity_source"] = "buyer"
         record.update(ticket_status=ticket["Ticket Status"], payment_status=ticket["Payment Status"])
         ticket_state = normalized(ticket["Ticket Status"])
         payment = normalized(ticket["Payment Status"])
-        if ticket_state != normalized(row["Ticket Status"]):
+        if buyer_issues.get(row["Registration Code"]):
+            status, reason = "Needs review", buyer_issues[row["Registration Code"]]
+        elif ticket_state != normalized(row["Ticket Status"]):
             status, reason = "Needs review", "Ticket status differs between the two exports."
         elif ticket_state == "assigned" and payment == "payment validated":
             status, reason = "Registered", "Assigned ticket and validated payment."
@@ -94,10 +136,13 @@ def parse_exports(ticket_content, ticket_filename, registrant_content, registran
             status, reason = "Pending validation", "Registration exists; payment validation is pending."
         else:
             status, reason = "Needs review", "Ticket/payment state does not confirm successful registration."
+        if buyer_export:
+            reason += " Matched through Buyer Reference Number; identity comes from Buyers."
         record.update(status=status, reason=reason)
         records.append(record)
     return dict(ticket_filename=Path(ticket_filename.replace("\\", "/")).name,
                 registrant_filename=Path(registrant_filename.replace("\\", "/")).name,
+                source_type="buyers" if buyer_export else "registrants",
                 event_name=tickets[0]["Event Name"], event_slug=next(iter(slugs)),
                 ticket_count=len(tickets), registrant_count=len(registrants),
                 unlinked_tickets=len(tickets) - len(registrants), records=records,

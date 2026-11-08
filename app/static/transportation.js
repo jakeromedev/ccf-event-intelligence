@@ -1,4 +1,36 @@
 (() => {
+  document.addEventListener('submit', async event => {
+    const upload = event.target.closest('[data-transportation-import]');
+    if (!upload) return;
+    event.preventDefault();
+    const button = upload.querySelector('button');
+    if (button.disabled) return;
+    const feedback = upload.querySelector('[data-import-status]');
+    button.disabled = true;
+    feedback.textContent = 'Importing transportation updates…';
+    try {
+      const response = await fetch(upload.action, {method: 'POST', body: new FormData(upload)});
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'Import failed. Reload the page and try again.');
+      }
+      if (response.redirected || !response.headers.get('X-Import-Summary')) throw new Error('Your session expired. Sign in and try again.');
+      const summary = JSON.parse(response.headers.get('X-Import-Summary'));
+      const blob = await response.blob();
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = upload.elements.workbook.files[0].name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 60000);
+      feedback.textContent = `${summary.updated} rows updated, ${summary.unchanged} unchanged, ${summary.skipped} skipped. Workbook downloaded. Refresh the page to see the updated list.`;
+    } catch (err) {
+      feedback.textContent = `${err.message} If the connection was interrupted, check History before retrying.`;
+    } finally {
+      button.disabled = false;
+    }
+  });
   const dialog = document.querySelector('[data-transportation-dialog]');
   if (!dialog) return;
   const form = dialog.querySelector('form');
@@ -51,22 +83,18 @@
     const filters = document.querySelector('[data-transportation-filters]');
     const search = filters.elements.q;
     const clear = filters.querySelector('[data-clear-search]');
-    const apply = filters.querySelector('[type="submit"]');
-    const signature = () => new URLSearchParams(new FormData(filters)).toString();
-    const original = signature();
+    let timer;
+    const submit = () => { clearTimeout(timer); filters.requestSubmit(); };
     const update = () => {
       clear.hidden = !search.value;
-      apply.disabled = signature() === original;
     };
-    filters.addEventListener('input', update);
-    filters.addEventListener('change', update);
-    clear.addEventListener('click', () => { search.value = ''; update(); search.focus(); });
-    filters.addEventListener('submit', event => {
-      if (signature() === original) { event.preventDefault(); return; }
-      apply.disabled = true;
-      apply.textContent = 'Applying…';
-      filters.setAttribute('aria-busy', 'true');
+    search.addEventListener('input', () => {
+      update();
+      clearTimeout(timer);
+      timer = setTimeout(submit, 350);
     });
+    filters.addEventListener('change', event => { if (event.target !== search) submit(); });
+    clear.addEventListener('click', () => { search.value = ''; update(); submit(); });
     update();
   }
   async function refreshPage() {
@@ -178,7 +206,6 @@
   window.addEventListener('pageshow', () => {
     const filters = document.querySelector('[data-transportation-filters]');
     filters.removeAttribute('aria-busy');
-    filters.querySelector('[type="submit"]').textContent = 'Apply filters';
     filters.dispatchEvent(new Event('input'));
   });
   bindFilters();

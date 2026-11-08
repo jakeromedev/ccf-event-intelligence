@@ -75,6 +75,11 @@ class TransportationPageTests(unittest.TestCase):
         updated = self.client.get(self.url)
         self.assertIn(b"Manual override", updated.data)
         self.assertIn(b"By travel-user", updated.data)
+        filtered = self.client.get(self.url + "?has_history=1")
+        self.assertIn(b"1 result", filtered.data)
+        self.assertNotIn(b">Apply filters</button>", filtered.data)
+        self.assertNotIn(b'name="source"', filtered.data)
+        self.assertIn(b"From CCF", filtered.data)
         self.assertIn(b"PHT", updated.data)
         with self.app.app_context():
             history = transportation_history(get_db(), self.event, self.person)
@@ -84,6 +89,46 @@ class TransportationPageTests(unittest.TestCase):
         self.client.get(self.detail)
         with self.app.app_context():
             self.assertEqual(1, len(transportation_history(get_db(), self.event, self.person)))
+
+    def test_workbook_import_download_and_noop_history(self):
+        import io
+        from openpyxl import Workbook, load_workbook
+        self.login()
+        token = self.token()
+        with self.app.app_context():
+            db = get_db()
+            row = db.execute("SELECT id, source_data_json FROM registrants WHERE batch_id = ? AND registration_code = 'R-1'", (self.batch,)).fetchone()
+            source = json.loads(row["source_data_json"])
+            source["Email Address"] = "tos@example.com"
+            db.execute("UPDATE registrants SET source_data_json = ? WHERE id = ?", (json.dumps(source), row["id"]))
+            db.commit()
+        book = Workbook()
+        sheet = book.active
+        sheet.title = "Transpo"
+        for cell, value in {"C2": "Email Address", "I2": "Action", "J2": "Transportation From Ccf To Mmrc",
+                            "K2": "Transportation From Mmrc To Ccf", "C3": "TOS@example.com",
+                            "I3": "Not Yet", "J3": "Public Transportation", "K3": "Vehicle: Honda",
+                            "L3": "Keep this remark", "C4": "missing@example.com", "J4": "bus", "I4": "Not Yet"}.items():
+            sheet[cell] = value
+        stream = io.BytesIO()
+        book.save(stream)
+        content = stream.getvalue()
+        for attempt in range(2):
+            response = self.client.post(self.url + "/import", data={
+                "csrf_token": token, "workbook": (io.BytesIO(content), "TOS.xlsx"),
+            })
+            self.assertEqual(200, response.status_code, response.data[:200])
+            summary = json.loads(response.headers["X-Import-Summary"])
+            self.assertEqual(1 if attempt == 0 else 0, summary["updated"])
+            self.assertEqual(1, summary["skipped"])
+            result = load_workbook(io.BytesIO(response.data))
+            self.assertEqual("Systems - Updated" if attempt == 0 else "Not Yet", result.active["I3"].value)
+            self.assertEqual("Not Yet", result.active["I4"].value)
+            self.assertEqual("Keep this remark", result.active["L3"].value)
+        with self.app.app_context():
+            entries = transportation_history(get_db(), self.event, self.person)
+            self.assertEqual(1, len(entries))
+            self.assertEqual("to_mmrc", entries[0]["direction"])
 
     def test_overview_counts_assignments_conflicts_and_prior_manual_changes(self):
         self.login()
