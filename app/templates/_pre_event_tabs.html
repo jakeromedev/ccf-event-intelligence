@@ -1,0 +1,4 @@
+<nav class="pre-event-tabs" aria-label="Pre-event sections">
+    <a class="pre-event-tab{{ ' is-active' if not volunteer_mode else '' }}" href="{{ url_for('pre_event.index', event_id=event.id) }}" {% if not volunteer_mode %}aria-current="page"{% endif %}>{{ icon('users', 17) }} Participants</a>
+    <a class="pre-event-tab{{ ' is-active' if volunteer_mode else '' }}" href="{{ url_for('pre_event.volunteer_index', event_id=event.id) }}" {% if volunteer_mode %}aria-current="page"{% endif %}>{{ icon('person', 17) }} Volunteers</a>
+</nav>

@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% from '_page_header.html' import render_application_header %}
+{% block title %}{{ list_title }} · Pre-Event · {{ app_name }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='pre-event.css', v='20261127-volunteer-tabs') }}">{% endblock %}
+{% block application_header_page %}{{ render_application_header('Pre-Event', 'Participant attendance details.') }}{% endblock %}
+{% block dataset_metadata %}{% endblock %}
+{% block content %}
+{% include '_pre_event_tabs.html' %}
+<section class="panel pre-event-summary">
+    <a class="button secondary" href="{{ url_for(back_endpoint, event_id=event.id) }}">{{ icon('back', 16) }} Back to Pre-Event</a>
+    <h2 class="pre-event-list-title">{{ list_title }}</h2>
+    <p>{{ rows|length }} {{ 'record' if rows|length == 1 else 'records' }}</p>
+    <div class="table-wrap"><table class="pre-event-people-table">
+        <thead><tr><th scope="col">Name</th><th scope="col">{{ group_column }}</th><th scope="col">Attendance</th><th scope="col">Ticket code</th><th scope="col">Note</th></tr></thead>
+        <tbody>{% for person in rows %}<tr><th scope="row">{{ person.name }}</th><td>{{ person.color }}</td><td>{{ status_labels[person.status] }}</td><td>{{ person.ticket_code or '—' }}</td><td>{{ person.note or '—' }}</td></tr>{% else %}<tr><td colspan="5">No participants in this list.</td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endblock %}

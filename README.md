@@ -135,6 +135,67 @@ To rebuild derived curation for a historical batch or Event:
 .venv/bin/python scripts/rebuild_curation.py --event-id 3
 ```
 
+## Pre-Event check-ins
+
+Open an event and select **Pre-Event** in the sidebar. Upload a Generated Tickets
+UTF-8 CSV with **Ticket Code** and **Pre-Event Check-in Date Time** columns
+(spacing, capitalization, and hyphen variants are accepted), up to 10 MB.
+The single pie chart uses all registrants in the event’s active Registrants
+import as its base quantity. A registrant is checked in when their Ticket Code
+matches a non-empty pre-event datetime in the latest ticket upload. Blank
+datetimes and missing ticket matches count as not checked in. Extra generated
+tickets without a registrant are excluded from the chart. Its clickable counts
+open the same registrant population and attendance filters.
+
+Each successful upload replaces that event's saved summary; rejected uploads
+keep the previous summary. Ticket codes must be present and unique. The page
+uses the existing Imports viewing and upload permissions. Run
+`.venv/bin/alembic upgrade head` before using the new page. These uploads are
+independent of the main event imports.
+
+On the same page, upload a **Participant Color .xlsx** workbook (up to 10 MB)
+to see attendance by **Team Color**. The participant sheet
+must have **Team Color**, **First name**, and **Last name** headers in row 1.
+Ticket Codes from the latest Generated Tickets upload link to participant names
+through the event’s active Registrants import, then to the color workbook by
+normalized first and last name. The table shows roster size, checked in, not
+checked in, and unmatched participants for each color. Only the Generated Tickets
+**Pre-Event Check-in Date Time** determines attendance; the workbook’s **Check In**
+checkbox is ignored. Ambiguous names are left unmatched. Tickets without a unique
+color-roster match (including how many are checked in) are reported separately.
+Lodge headings and side summary tables are excluded; missing colors
+appear as **Unassigned**. Duplicate participant names must be resolved before
+uploading. The latest color upload replaces only the color summary, independently
+of the Generated Tickets upload. Updating either upload recalculates the table.
+Uploads saved before attendance matching was added must be uploaded again;
+the old summaries do not retain the identities needed for matching.
+Click any attendance count to open its participant list, filtered by color and
+attendance status. The list includes ticket codes and explains unresolved
+matches. Names are retained from color workbook uploads so unmatched roster
+participants can also be identified. Tickets with no named registrant show
+their ticket code and a missing-name explanation.
+The color table also shows a clickable check-in rate: checked-in participants
+divided by that color’s full roster, including unmatched participants.
+Use **Export Excel** in Participant colors to download matched participants,
+grouped alphabetically by color and sorted by full name within each color.
+The workbook includes team color, name, attendance, and ticket code. Unmatched
+participants are excluded.
+
+The **Volunteers** tab provides the same pre-event chart, clickable attendance
+lists, rates, unmatched-column toggle, and Excel export grouped by **Cluster**.
+It reuses the event's saved **Volunteers Database** workbook and volunteer
+registration import. Upload a volunteer Generated Tickets CSV on this tab;
+optionally include the corresponding Registrants or Buyers CSV to update the
+volunteer registration base. Volunteer ticket uploads are stored separately
+from participant tickets. Uploading a workbook with a **Cluster** column here
+also updates the shared Volunteers roster.
+
+The volunteer pie chart uses the uploaded volunteer registrants as its base.
+Cluster matching uses the existing unique name plus email/phone identity checks;
+uncertain matches stay unmatched. Cluster rates use each cluster's full roster.
+Exports include matched volunteers only, sorted by cluster and then full name.
+Apply migrations before using the new tab with `.venv/bin/alembic upgrade head`.
+
 ## Tests
 
 ```sh

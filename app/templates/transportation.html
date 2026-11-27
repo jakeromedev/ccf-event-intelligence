@@ -2,7 +2,7 @@
 {% from "_icons.html" import icon %}
 {% from "_page_header.html" import render_application_header %}
 {% block title %}Manage Transportation · {{ app_name }}{% endblock %}
-{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261109-filters') }}">{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='transportation.css', v='20261109-carpool') }}">{% endblock %}
 {% block application_header_page %}{{ render_application_header('Transportation', 'Manage outbound and return travel arrangements.') }}{% endblock %}
 {% block page_header %}{% endblock %}
 {% block content %}
@@ -23,7 +23,7 @@
         {% for trip, label in [('to_mmrc', 'From CCF assignments'), ('from_mmrc', 'From MMRC assignments')] %}
         <div><dt>{{ label }}</dt><dd>{{ overview[trip].assigned|number }} <span>/ {{ population|number }}</span><small>{{ overview[trip].missing|number }} not reported · {{ overview[trip].conflicting|number }} conflicting</small></dd></div>
         {% endfor %}
-        <div><dt>Manually updated records</dt><dd>{{ overview.updated|number }}<small>Any saved change, including resets</small></dd></div>
+        <div><dt>Updated records</dt><dd>{{ overview.updated|number }}<small>Any saved change, including resets</small></dd></div>
     </dl>
     <form method="get" class="transportation-filters" role="search" data-transportation-filters>
         <label class="transportation-search"><span>Search participants</span><span class="transportation-search-input">{{ icon('search', 18) }}<input type="search" name="q" value="{{ query }}" maxlength="100" placeholder="Search name, email, registration code, or satellite"><button type="button" data-clear-search aria-label="Clear search" title="Clear search" hidden>{{ icon('close', 16) }}</button></span></label>
@@ -40,10 +40,10 @@
     <div class="transportation-table-wrap" role="region" aria-label="Participant transportation" tabindex="0">
         <table class="transportation-table"><thead><tr><th scope="col">Participant</th><th scope="col">Satellite</th><th scope="col">From CCF<small>CCF → MMRC</small></th><th scope="col">From MMRC<small>MMRC → CCF</small></th><th scope="col">Last update</th><th scope="col">Actions</th></tr></thead><tbody>
         {% for row in rows %}<tr>
-            <td class="transportation-person-cell"><strong>{{ row.name }}</strong><small>{{ row.email or 'Email not reported' }}</small><small class="transportation-code">{{ row.codes }}</small></td>
-            <td>{{ row.satellite }}</td>
-            {% for trip in ('to_mmrc', 'from_mmrc') %}<td><strong class="{{ 'transportation-muted' if row.trips[trip].mode == 'unreported' else '' }}">{{ mode_labels[row.trips[trip].mode] }}</strong><span class="transportation-source {{ 'is-manual' if row.trips[trip].source == 'manual' else '' }}" title="{{ 'Manual override' if row.trips[trip].source == 'manual' else 'Imported value' }}">{{ 'Manual' if row.trips[trip].source == 'manual' else 'Imported' }}</span></td>{% endfor %}
-            <td class="transportation-update">{% if row.updated_at %}<span>{{ row.updated_at }}</span><small>By {{ row.updated_by }}</small>{% else %}<span class="transportation-muted">No manual changes</span>{% endif %}</td>
+            <td class="transportation-person-cell"><strong>{{ row.name }}</strong><small>{{ row.email or 'Email not reported' }}</small></td>
+            <td>{{ row.satellite }}{% if row.trips.to_mmrc.mode == "carpool" or row.trips.from_mmrc.mode == "carpool" %}{% if row.plate_number %}<small>Plate: {{ row.plate_number }}</small>{% endif %}{% if row.carpool_remarks %}<small style="white-space: pre-wrap">{{ row.carpool_remarks }}</small>{% endif %}{% endif %}</td>
+            {% for trip in ('to_mmrc', 'from_mmrc') %}<td><strong class="{{ 'transportation-muted' if row.trips[trip].mode == 'unreported' else '' }}">{{ mode_labels[row.trips[trip].mode] }}</strong></td>{% endfor %}
+            <td class="transportation-update">{% if row.updated_at %}<span>{{ row.updated_at }}</span><small>By {{ row.updated_by }}</small>{% else %}<span class="transportation-muted">No mode changes</span>{% endif %}</td>
             <td><div class="transportation-row-actions"><button type="button" class="button secondary" data-transportation-edit data-url="{{ url_for('transportation.participant', event_id=event.id, participant_id=row.participant_id) }}" aria-label="Edit transportation for {{ row.name }}">Edit</button><a href="{{ url_for('transportation.history', event_id=event.id, participant_id=row.participant_id) }}" aria-label="Transportation history for {{ row.name }}" title="View transportation change history">History</a></div></td>
         </tr>{% endfor %}
         </tbody></table>
@@ -69,15 +69,16 @@
             {% for key, label in trip_labels.items() %}<div class="transportation-trip">
                 <label for="transportation-{{ key }}">{{ 'From CCF' if key == 'to_mmrc' else 'From MMRC' }} <small>{{ label }}</small></label>
                 <p class="transportation-current" data-current="{{ key }}"></p>
-                <details><summary>Imported answer</summary><p data-imported="{{ key }}"></p></details>
+                <details><summary>Registration answer</summary><p data-imported="{{ key }}"></p></details>
                 <select id="transportation-{{ key }}" data-trip="{{ key }}" aria-describedby="transportation-help-{{ key }}">
                     <option value="keep">Keep current value</option>
-                    <option value="reset">Use imported value</option>
+                    <option value="reset">Use registration value</option>
                     {% for mode_key, mode_label in mode_labels.items() %}{% if mode_key != 'conflicting' %}<option value="{{ mode_key }}">{{ mode_label }}</option>{% endif %}{% endfor %}
                 </select>
-                <small id="transportation-help-{{ key }}">Use imported value removes this trip’s manual override.</small>
+                <small id="transportation-help-{{ key }}">Use registration value removes the saved trip selection.</small>
             </div>{% endfor %}
             </div>
+            <div data-carpool-fields hidden><label class="transportation-reason">Carpool remarks <span>(optional)</span><textarea name="carpool_remarks" maxlength="2000" rows="3" placeholder="Driver name, plate number, and other carpool details"></textarea></label><p data-carpool-plate></p></div>
             <label class="transportation-reason" for="transportation-reason">Reason <span>(optional)</span><textarea id="transportation-reason" name="reason" rows="3" maxlength="2000" placeholder="Add context for this update"></textarea></label>
         </fieldset>
         <div class="transportation-discard" data-transportation-discard hidden role="group" aria-label="Unsaved changes"><p>Discard your unsaved changes?</p><button class="button secondary" type="button" data-keep-editing>Keep editing</button><button class="button secondary" type="button" data-discard-changes>Discard changes</button></div>
@@ -85,4 +86,4 @@
     </form>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="{{ url_for('static', filename='transportation.js', v='20261109-filters') }}" defer></script>{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='transportation.js', v='20261109-carpool') }}" defer></script>{% endblock %}

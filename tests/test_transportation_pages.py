@@ -73,7 +73,7 @@ class TransportationPageTests(unittest.TestCase):
         response = self.client.post(self.detail, json=self.payload(), headers={"X-CSRFToken": token})
         self.assertEqual(200, response.status_code)
         updated = self.client.get(self.url)
-        self.assertIn(b"Manual override", updated.data)
+        self.assertNotIn(b'class="transportation-source', updated.data)
         self.assertIn(b"By travel-user", updated.data)
         filtered = self.client.get(self.url + "?has_history=1")
         self.assertIn(b"1 result", filtered.data)
@@ -129,6 +129,22 @@ class TransportationPageTests(unittest.TestCase):
             entries = transportation_history(get_db(), self.event, self.person)
             self.assertEqual(1, len(entries))
             self.assertEqual("to_mmrc", entries[0]["direction"])
+
+    def test_optional_carpool_remarks_without_mode_history(self):
+        self.login()
+        token = self.token()
+        data = self.payload()
+        data.update(changes={}, carpool_remarks="Driver: Ana; Plate: ABC 123", expected_carpool_remarks="")
+        response = self.client.post(self.detail, json=data, headers={"X-CSRFToken": token})
+        self.assertEqual(200, response.status_code)
+        self.assertTrue(response.get_json()["remarks_changed"])
+        self.assertEqual([], response.get_json()["changed"])
+        state = self.client.get(self.detail).get_json()
+        self.assertEqual(data["carpool_remarks"], state["carpool_remarks"])
+        with self.app.app_context():
+            self.assertEqual([], transportation_history(get_db(), self.event, self.person))
+        response = self.client.post(self.detail, json=data, headers={"X-CSRFToken": token})
+        self.assertEqual(409, response.status_code)
 
     def test_overview_counts_assignments_conflicts_and_prior_manual_changes(self):
         self.login()

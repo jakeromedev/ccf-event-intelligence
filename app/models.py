@@ -71,6 +71,35 @@ class Base(DeclarativeBase):
     pass
 
 
+class PreEventVolunteerSnapshot(Base):
+    __tablename__ = "pre_event_volunteer_snapshots"
+    __table_args__ = (MYSQL_TABLE_OPTIONS,)
+    event_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    payload: Mapped[str] = mapped_column(LONG_TEXT, nullable=False)
+
+
+class PreEventColorSnapshot(Base):
+    __tablename__ = "pre_event_color_snapshots"
+    __table_args__ = (MYSQL_TABLE_OPTIONS,)
+    event_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    payload: Mapped[str] = mapped_column(LONG_TEXT, nullable=False)
+
+
+class PreEventSnapshot(Base):
+    __tablename__ = "pre_event_snapshots"
+    __table_args__ = (
+        CheckConstraint("total > 0 AND checked_in >= 0 AND checked_in <= total",
+                        name="ck_pre_event_snapshot_counts"),
+        MYSQL_TABLE_OPTIONS,
+    )
+    event_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("events.id", ondelete="CASCADE"), primary_key=True)
+    filename: Mapped[str] = mapped_column(String(255), nullable=False)
+    uploaded_at: Mapped[object] = mapped_column(DateTime, nullable=False)
+    total: Mapped[int] = mapped_column(COUNT_TYPE, nullable=False)
+    checked_in: Mapped[int] = mapped_column(COUNT_TYPE, nullable=False)
+    tickets_json: Mapped[Optional[str]] = mapped_column(LONG_TEXT)
+
+
 class VolunteerSnapshot(Base):
     __tablename__ = "volunteer_snapshots"
     __table_args__ = (
@@ -1134,6 +1163,19 @@ class EventRegistrantSatelliteAudit(Base):
     created_at: Mapped[object] = mapped_column(
         DateTime, nullable=False, server_default=text("CURRENT_TIMESTAMP")
     )
+
+
+class ParticipantCarpoolRemarks(Base):
+    __tablename__ = "participant_carpool_remarks"
+    __table_args__ = (
+        ForeignKeyConstraint(["event_id", "attestation_participant_id"],
+                             ["attestation_participants.event_id", "attestation_participants.id"],
+                             ondelete="CASCADE"),
+        MYSQL_TABLE_OPTIONS,
+    )
+    event_id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True)
+    attestation_participant_id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True)
+    remarks: Mapped[str] = mapped_column(String(2000), nullable=False)
 
 
 class ParticipantTransportation(Base):

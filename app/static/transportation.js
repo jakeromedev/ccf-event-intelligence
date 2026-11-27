@@ -45,6 +45,9 @@
   const keepEditing = dialog.querySelector('[data-keep-editing]');
   const selects = [...dialog.querySelectorAll('[data-trip]')];
   const reason = form.elements.reason;
+  const carpoolRemarks = form.elements.carpool_remarks;
+  const carpoolFields = form.querySelector('[data-carpool-fields]');
+  const notesChanged = () => state && carpoolRemarks.value.trim() !== state.carpool_remarks;
   let state = null;
   let url = '';
   let busy = false;
@@ -60,7 +63,9 @@
     error.focus();
   }
   function updateSave() {
-    save.disabled = busy || !state || !selects.some(changed);
+    carpoolFields.hidden = !state || !selects.some(select =>
+      (select.value === 'keep' ? state.trips[select.dataset.trip].mode : select.value === 'reset' ? state.trips[select.dataset.trip].imported_mode : select.value) === 'carpool');
+    save.disabled = busy || !state || (!selects.some(changed) && !notesChanged());
     save.textContent = busy ? (saved ? 'Refreshing…' : 'Saving…') : 'Save changes';
     dialog.querySelectorAll('[data-transportation-close]').forEach(button => { button.disabled = busy; });
   }
@@ -70,7 +75,7 @@
     return select.value === 'reset' ? trip.override_mode !== null : select.value !== trip.mode;
   }
   function dirty() {
-    return !saved && (selects.some(select => select.value !== 'keep') || reason.value.trim());
+    return !saved && (selects.some(select => select.value !== 'keep') || reason.value.trim() || notesChanged());
   }
   function requestClose() {
     if (busy) return;
@@ -155,18 +160,21 @@
       if (requestGeneration !== generation || !dialog.open) return;
       if (!response.ok) throw new Error(data.error || 'This participant is no longer available. Reload the page.');
       state = data;
-      person.textContent = `${data.name} · ${data.codes}`;
+      person.textContent = data.name;
+      carpoolRemarks.value = data.carpool_remarks || '';
+      form.querySelector('[data-carpool-plate]').textContent = data.plate_number ? `Plate from registration: ${data.plate_number}` : '';
       contact.textContent = `${data.email || 'Email not reported'} · ${data.satellite}`;
       selects.forEach(select => {
         const trip = data.trips[select.dataset.trip];
         select.options[0].textContent = `Keep current: ${labels[trip.mode]}`;
         dialog.querySelector(`[data-current="${select.dataset.trip}"]`).textContent =
-          `Current: ${labels[trip.mode]} · ${trip.source === 'manual' ? 'Manual override' : 'Imported'}`;
+          `Current: ${labels[trip.mode]}`;
         dialog.querySelector(`[data-imported="${select.dataset.trip}"]`).textContent =
-          `Imported: ${trip.imported_values.join(' / ') || 'Not reported'}. Current source: ${trip.source === 'manual' ? 'manual override' : 'imported'}.`;
+          `Registration answer: ${trip.imported_values.join(' / ') || 'Not reported'}.`;
       });
       fields.disabled = false;
-      status.textContent = 'Manual changes are kept across imports. Only selected trips will change.';
+      status.textContent = 'Only changed trip modes create transportation history. Carpool remarks are optional.';
+      updateSave();
       selects[0].focus();
     } catch (err) {
       if (requestGeneration !== generation || !dialog.open) return;
@@ -210,6 +218,7 @@
   });
   bindFilters();
   selects.forEach(select => select.addEventListener('change', updateSave));
+  carpoolRemarks.addEventListener('input', updateSave);
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (busy || !state || save.disabled || !form.reportValidity()) return;
@@ -232,7 +241,8 @@
     try {
       const response = await fetch(url, {
         method: 'POST', headers: {'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRFToken': form.elements.csrf_token.value},
-        body: JSON.stringify({changes, expected_revisions: revisions, expected_batch_id: state.active_batch_id, reason: reason.value}),
+        body: JSON.stringify({changes, expected_revisions: revisions, expected_batch_id: state.active_batch_id, reason: reason.value,
+          carpool_remarks: carpoolRemarks.value, expected_carpool_remarks: state.carpool_remarks}),
       });
       const data = await responseJSON(response);
       if (!response.ok) {
@@ -241,7 +251,7 @@
       }
       saved = true;
       state = null;
-      successMessage = data.changed.length ? 'Transportation updated.' : 'No transportation changes were needed.';
+      successMessage = data.changed.length || data.remarks_changed ? 'Transportation updated.' : 'No transportation changes were needed.';
       await refreshPage();
     } catch (err) {
       // A network failure may have occurred after the server committed. Require

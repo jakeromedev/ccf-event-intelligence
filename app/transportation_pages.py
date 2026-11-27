@@ -113,6 +113,18 @@ def _identity(sources):
                 satellite=" / ".join(sorted(satellites)) or "Not reported")
 
 
+def _plates(sources):
+    return " / ".join(sorted({str(value).strip() for row in sources
+                              for key, value in json.loads(row["source_data_json"] or "{}").items()
+                              if key in ("Plate No", "Plate Number") and value and str(value).strip()}))
+
+
+def _carpool_remarks(db, event_id, participant_id):
+    row = db.execute("SELECT remarks FROM participant_carpool_remarks WHERE event_id = ? AND attestation_participant_id = ?",
+                     (event_id, participant_id)).fetchone()
+    return row["remarks"] if row else ""
+
+
 def transportation_roster(db, event_id, batch_id):
     """Bulk read: one row per durable participant, without per-person queries."""
     grouped = defaultdict(list)
@@ -134,10 +146,14 @@ def transportation_roster(db, event_id, batch_id):
         (event_id,),
     ).fetchall()}
     people = []
+    notes = {r["attestation_participant_id"]: r["remarks"] for r in db.execute(
+        "SELECT attestation_participant_id, remarks FROM participant_carpool_remarks WHERE event_id = ?", (event_id,),
+    ).fetchall()}
     for participant_id, sources in grouped.items():
         audit = latest.get(participant_id)
         people.append(dict(
             participant_id=participant_id, **_identity(sources),
+            carpool_remarks=notes.get(participant_id, ""), plate_number=_plates(sources),
             trips=resolve_trip_values(sources, overrides[participant_id]),
             updated_at=format_operational_datetime(audit["created_at"]) if audit else None,
             updated_by=audit["changed_by_username"] if audit else None,
@@ -206,17 +222,42 @@ def participant(event_id, participant_id):
     if not sources:
         abort(404)
     if request.method == "GET":
-        return jsonify(**_identity(sources), **resolve_transportation(db, event_id, participant_id))
+        return jsonify(**_identity(sources), **resolve_transportation(db, event_id, participant_id),
+                       carpool_remarks=_carpool_remarks(db, event_id, participant_id), plate_number=_plates(sources))
     payload = request.get_json(silent=True)
     if not isinstance(payload, dict) or type(payload.get("expected_batch_id")) is not int:
         return jsonify(error="Provide the current trip selections and import version."), 400
     try:
+        db.lock_event(event_id)
+        state = resolve_transportation(db, event_id, participant_id)
+        if state["active_batch_id"] != payload["expected_batch_id"]:
+            raise TransportationConflict("The active import changed. Reload current values.")
+        notes = payload.get("carpool_remarks")
+        if not payload.get("changes") and notes is None:
+            raise TransportationError("Provide trip changes or carpool remarks.")
+        previous_notes = _carpool_remarks(db, event_id, participant_id)
+        if notes is not None:
+            if not isinstance(notes, str) or len(notes) > 2000:
+                raise TransportationError("Carpool remarks must be text of at most 2,000 characters.")
+            if payload.get("expected_carpool_remarks") != previous_notes:
+                raise TransportationConflict("Carpool remarks changed. Reload current values.")
+            changes = payload.get("changes") or {}
+            if notes.strip() != previous_notes and notes.strip() and not any(
+                changes.get(d, state["trips"][d]["mode"]) == "carpool" for d in DIRECTIONS
+            ):
+                raise TransportationError("Carpool remarks are available for carpool participants.")
         result = update_transportation(
             db, event_id, participant_id, payload.get("changes"),
             changed_by_user_id=current_user.id,
             expected_batch_id=payload["expected_batch_id"],
             expected_revisions=payload.get("expected_revisions"), reason=payload.get("reason"),
-        )
+        ) if payload.get("changes") else {"changed": []}
+        notes_changed = notes is not None and notes.strip() != previous_notes
+        if notes_changed:
+            db.execute("DELETE FROM participant_carpool_remarks WHERE event_id = ? AND attestation_participant_id = ?",
+                       (event_id, participant_id))
+            db.execute("INSERT INTO participant_carpool_remarks (event_id, attestation_participant_id, remarks) VALUES (?, ?, ?)",
+                       (event_id, participant_id, notes.strip()))
         db.commit()
     except TransportationConflict as exc:
         db.rollback()
@@ -229,7 +270,7 @@ def participant(event_id, participant_id):
         current_app.logger.error("transportation_update_failed")
         return jsonify(error="The update could not be saved. Reload the current values before trying again."), 500
     flash("Transportation updated." if result["changed"] else "No transportation changes were needed.", "success")
-    return jsonify(changed=result["changed"])
+    return jsonify(changed=result["changed"], remarks_changed=notes_changed)
 
 
 @bp.get("/events/<int:event_id>/transportation/<int:participant_id>/history")

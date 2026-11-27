@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% from '_page_header.html' import render_application_header %}
+{% macro count_link(value, metric='roster', color='', scope='colors') -%}
+<a class="pre-event-count-link" data-metric="{{ metric }}" href="{{ url_for(people_endpoint, event_id=event.id, scope=scope, metric=metric, color=color) }}" aria-label="Show {{ value }} {{ metric|replace('_', ' ') }}{{ ' for ' + color if color else '' }}">{{ value }}</a>
+{%- endmacro %}
+{% macro attendance_rate(checked, total, color='', swatch='#2563eb') -%}
+{% set rate = (checked * 100 / total)|round(1) if total else 0 %}
+<a class="pre-event-rate" href="{{ url_for(people_endpoint, event_id=event.id, metric='checked_in', color=color) }}" aria-label="{{ '%.1f'|format(rate) }} percent checked in{{ ' for ' + color if color else '' }}; {{ checked }} of {{ total }} roster {{ person_label }}. Show names.">
+    <span class="pre-event-rate-value">{{ '%.1f'|format(rate) }}%</span>
+    <span class="pre-event-rate-track" aria-hidden="true"><span style="width: {{ rate }}%; background-color: {{ swatch }}"></span></span>
+</a>
+{%- endmacro %}
+{% block title %}Pre-Event · {{ app_name }}{% endblock %}
+{% block styles %}<link rel="stylesheet" href="{{ url_for('static', filename='pre-event.css', v='20261127-volunteer-tabs') }}">{% endblock %}
+{% block application_header_page %}{{ render_application_header('Pre-Event', 'Check-ins from your latest Generated Tickets upload.') }}{% endblock %}
+{% block dataset_metadata %}<div class="application-header-meta" aria-label="Pre-event upload metadata"><span class="dataset-status {{ 'active' if report else 'empty' }}"><i></i>{{ 'Tickets uploaded' if report else 'No tickets uploaded' }}</span>{% if report %}<span class="import-metadata">Uploaded {{ report.uploaded_at|datetime_short }}</span>{% endif %}</div>{% endblock %}
+{% block content %}
+{% include '_pre_event_tabs.html' %}
+<section class="panel pre-event-upload">
+    <h2>Upload {{ 'Volunteer ' if volunteer_mode else '' }}Generated Tickets</h2>
+    <p id="tickets-help">Upload a CSV up to 10 MB with Ticket Code and Pre-Event Check-in Date Time columns. Each successful upload replaces this event’s summary.</p>
+    {% if volunteer_mode %}<p class="pre-event-source">Uses the roster and registrations saved in <a href="{{ url_for('volunteers.index', event_id=event.id) }}">Volunteers</a>.{% if registration_import %} Current base: {{ registration_import.registrant_count }} volunteer registrants from {{ registration_import.registrant_filename }}.{% endif %}</p>{% endif %}
+    <form method="post" action="{{ url_for(tickets_upload_endpoint, event_id=event.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label for="pre-event-tickets">Generated Tickets CSV</label><input id="pre-event-tickets" name="tickets" type="file" accept=".csv,text/csv" aria-describedby="tickets-help" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
+        {% if volunteer_mode %}<div><label for="pre-event-volunteer-registrants">Volunteer Registrants or Buyers CSV {{ '(optional)' if registration_import else '' }}</label><input id="pre-event-volunteer-registrants" name="registrants" type="file" accept=".csv,text/csv" {% if not registration_import %}required{% endif %} {% if not import_mutations_allowed %}disabled{% endif %}><small>Upload to replace the volunteer registration base. Up to 10 MB.</small></div>{% endif %}
+        <button class="button primary" type="submit" {% if not import_mutations_allowed %}disabled{% endif %}>{{ 'Upload latest tickets' if report else 'Upload tickets' }}</button>
+    </form>
+</section>
+<section class="panel pre-event-summary">
+    <h2>{{ 'Volunteer pre-event check-ins' if volunteer_mode else 'Pre-event check-ins' }}</h2>
+    {% if report and registrant_report and registrant_report.available and registrant_report.total %}
+    <p class="pre-event-source">Latest upload: <strong>{{ report.filename }}</strong> · {{ report.uploaded_at|datetime_short }}</p>
+    <p class="pre-event-source">Base quantity: {% if volunteer_mode %}uploaded volunteer registrants from {{ registration_import.registrant_filename }}.{% else %}registrants from the active event import, batch #{{ active_batch.id }}.{% endif %}</p>
+    <figure class="pre-event-figure">
+        <div class="pre-event-pie" style="--checked-degrees: {{ pie_degrees }}deg" role="img" aria-label="{{ registrant_report.checked_in }} checked in; {{ registrant_report.not_checked_in }} not checked in; {{ registrant_report.total }} total registrants."></div>
+        <figcaption>
+            <p class="pre-event-percentage"><strong><a class="pre-event-count-link" data-metric="checked_in" href="{{ url_for(people_endpoint, event_id=event.id, scope='registrants', metric='checked_in') }}">{{ percentage }}%</a></strong> checked in</p>
+            <p class="pre-event-total">{{ count_link(registrant_report.total, scope='registrants') }} {{ 'volunteer ' if volunteer_mode else '' }}registrants</p>
+            <ul class="pre-event-legend">
+                <li><span class="pre-event-swatch checked"></span><span>Checked in</span><strong>{{ count_link(registrant_report.checked_in, 'checked_in', scope='registrants') }}</strong></li>
+                <li><span class="pre-event-swatch pending"></span><span>Not checked in</span><strong>{{ count_link(registrant_report.not_checked_in, 'not_checked_in', scope='registrants') }}</strong></li>
+            </ul>
+        </figcaption>
+    </figure>
+    <p class="pre-event-note">Each uploaded registrant is checked in when their matching Ticket Code has a pre-event check-in datetime in the latest Generated Tickets upload. Blank datetimes or missing tickets count as not checked in. Tickets without a matching registrant are excluded from this chart.</p>
+    {% elif report and not registrant_report %}
+    <div class="pre-event-empty"><h3>Upload registrants to set the base quantity</h3><p>{% if volunteer_mode %}Upload the volunteer Registrants CSV with Generated Tickets using the form above.{% else %}Activate a Registrants import in this event’s <a href="{{ url_for('dashboard.event_imports', event_id=event.id) }}">Imports page</a>.{% endif %} The chart uses its registrants as the total.</p></div>
+    {% elif registrant_report and registrant_report.total == 0 %}
+    <div class="pre-event-empty"><h3>No registrants in the active import</h3><p>The base quantity is 0. Upload registrants to calculate attendance.</p></div>
+    {% elif report %}
+    <div class="pre-event-empty"><h3>Upload the latest Generated Tickets CSV</h3><p>The saved upload has no individual ticket check-in details. Upload it again to calculate attendance for the uploaded registrants.</p></div>
+    {% else %}
+    <div class="pre-event-empty">{{ icon('ticket', 36) }}<h3>No tickets uploaded yet</h3><p>Upload your Generated Tickets CSV to see checked-in and remaining registrants in one pie chart.</p>{% if registrant_report %}<p>Base quantity: {{ count_link(registrant_report.total, scope='registrants') }} uploaded registrants.</p>{% endif %}</div>
+    {% endif %}
+</section>
+<section class="panel pre-event-upload">
+    <div class="pre-event-color-heading"><h2>{{ 'Volunteer clusters' if volunteer_mode else 'Participant colors' }}</h2>{% if attendance %}<a class="button secondary" href="{{ url_for(export_endpoint, event_id=event.id) }}">{{ icon('table', 16) }} Export Excel</a>{% endif %}</div>
+    {% if attendance %}<p class="pre-event-export-help">Export matched {{ person_label }}, grouped by {{ group_label }} and sorted by name. Unmatched {{ person_label }} are excluded.</p>{% endif %}
+    <p id="colors-help">{% if volunteer_mode %}Upload the volunteers .xlsx workbook, up to 10 MB, with a Volunteers Database sheet and a Cluster column. This updates the shared Volunteers roster.{% else %}Upload a Participant Color .xlsx workbook up to 10 MB. Use Team Color, First name, and Last name headers in row 1. Each successful upload replaces this event’s color summary.{% endif %}</p>
+    <form method="post" action="{{ url_for(group_upload_endpoint, event_id=event.id) }}" enctype="multipart/form-data">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div><label for="pre-event-colors">{{ 'Volunteers workbook' if volunteer_mode else 'Participant Color workbook' }}</label><input id="pre-event-colors" name="{{ 'workbook' if volunteer_mode else 'colors' }}" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" aria-describedby="colors-help" required {% if not import_mutations_allowed %}disabled{% endif %}></div>
+        <button class="button primary" type="submit" {% if not import_mutations_allowed %}disabled{% endif %}>Upload {{ 'volunteer clusters' if volunteer_mode else 'participant colors' }}</button>
+    </form>
+    {% if color_report %}
+    <div class="pre-event-color-summary">
+        <div class="pre-event-color-heading"><h3>Attendance per {{ group_label }}</h3><label class="pre-event-column-toggle" for="pre-event-show-unmatched"><input type="checkbox" id="pre-event-show-unmatched" data-pre-event-unmatched-toggle data-pre-event-audience="{{ 'volunteers' if volunteer_mode else 'participants' }}" aria-controls="pre-event-color-table" checked> Show Unmatched column</label></div>
+        <p class="pre-event-source">Latest upload: <strong>{{ color_report.filename }}</strong> · {{ color_report.uploaded_at|datetime_short }} · {{ color_report.sheet }}</p>
+        {% if attendance_message %}<p class="flash warning">{{ attendance_message }}</p>{% endif %}
+        {% if attendance %}<p class="pre-event-source">Attendance from <strong>{{ report.filename }}</strong>, uploaded {{ report.uploaded_at|datetime_short }}. {% if volunteer_mode %}Clusters linked through the saved volunteer registration import using unique name and contact matches.{% else %}Names linked through active Registrants batch #{{ active_batch.id }}.{% endif %}</p>{% endif %}
+        <div class="table-wrap"><table class="pre-event-color-table" id="pre-event-color-table">
+            <thead><tr><th scope="col">{{ group_column }}</th><th scope="col">Roster</th><th scope="col">Checked in</th><th scope="col">Not checked in</th><th scope="col" data-pre-event-unmatched>Unmatched</th><th scope="col">Check-in rate</th></tr></thead>
+            <tbody>{% for color in (attendance.colors if attendance else color_report.colors) %}<tr><th scope="row"><span class="pre-event-team-swatch" style="background-color: {{ color.swatch }}" aria-hidden="true"></span>{{ color.label }}</th><td>{{ count_link(color.count, color=color.label|lower) }}</td><td>{{ count_link(color.checked_in, 'checked_in', color.label|lower) if attendance else '—' }}</td><td>{{ count_link(color.not_checked_in, 'not_checked_in', color.label|lower) if attendance else '—' }}</td><td data-pre-event-unmatched>{{ count_link(color.unmatched, 'unmatched', color.label|lower) if attendance else '—' }}</td><td>{{ attendance_rate(color.checked_in, color.count, color.label|lower, color.swatch) if attendance else '—' }}</td></tr>{% endfor %}</tbody>
+            <tfoot><tr><th scope="row">Total</th><td>{{ count_link(color_report.total) }}</td><td>{{ count_link(attendance.checked_in, 'checked_in') if attendance else '—' }}</td><td>{{ count_link(attendance.not_checked_in, 'not_checked_in') if attendance else '—' }}</td><td data-pre-event-unmatched>{{ count_link(attendance.unmatched, 'unmatched') if attendance else '—' }}</td><td>{{ attendance_rate(attendance.checked_in, color_report.total) if attendance else '—' }}</td></tr></tfoot>
+        </table></div>
+        <p class="pre-event-rate-help">Check-in rate = checked-in {{ person_label }} ÷ the {{ group_label }}’s full roster, including unmatched {{ person_label }}. Click any count or percentage to view names.</p>
+        {% if attendance %}<p class="pre-event-note">{{ count_link(attendance.unmatched_tickets, scope='unlinked') }} generated tickets could not be matched to a unique person in the {{ group_label }} roster ({{ count_link(attendance.unmatched_checked_in, 'checked_in', scope='unlinked') }} checked in).{% if attendance.ambiguous_tickets %} {{ count_link(attendance.ambiguous_tickets, 'ambiguous', scope='unlinked') }} have ambiguous identities.{% endif %}</p>{% endif %}
+        <p class="pre-event-note">Checked in means the matched ticket has a pre-event check-in datetime in the latest Generated Tickets upload. Not checked in means its datetime is blank. Unmatched roster {{ person_label }} have no uniquely linked ticket; they are excluded from attendance counts. {% if volunteer_mode %}Volunteer identities require a unique name plus email or phone match in the saved volunteer registrations.{% else %}Matching uses Ticket Code → active Registrants → first and last name. The workbook’s Check In checkbox is ignored.{% endif %}</p>
+    </div>
+    {% else %}<p class="pre-event-note">{{ attendance_message if volunteer_mode else 'Upload your color workbook and Generated Tickets to see attendance for each team color.' }}</p>{% endif %}
+</section>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='pre-event.js', v='20261127-volunteer-tabs') }}" defer></script>{% endblock %}

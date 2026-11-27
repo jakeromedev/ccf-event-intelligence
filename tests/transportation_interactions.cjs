@@ -7,8 +7,9 @@ const source = fs.readFileSync(path.join(__dirname, '../app/static/transportatio
 const tick = () => new Promise(resolve => setImmediate(resolve));
 const json = (data, status = 200) => ({ok: status < 400, status, headers: {get: () => 'application/json'}, json: async () => data});
 const current = () => ({name: 'Test Person', email: 'test@example.com', codes: 'R-1', satellite: 'Main', active_batch_id: 7,
-    trips: {to_mmrc: {mode: 'bus', source: 'imported', override_mode: null, imported_values: ['Bus'], revision: 0},
-        from_mmrc: {mode: 'carpool', source: 'manual', override_mode: 'carpool', imported_values: ['Bus'], revision: 3}}});
+    carpool_remarks: '', plate_number: 'ABC 123',
+    trips: {to_mmrc: {mode: 'bus', imported_mode: 'bus', source: 'imported', override_mode: null, imported_values: ['Bus'], revision: 0},
+        from_mmrc: {mode: 'carpool', imported_mode: 'bus', source: 'manual', override_mode: 'carpool', imported_values: ['Bus'], revision: 3}}});
 function harness() {
     class Element {
         constructor() { this.handlers = {}; this.attrs = {}; this.value = ''; this.hidden = false; this.disabled = false; this.textContent = ''; this.dataset = {}; this.options = [{}]; }
@@ -25,7 +26,9 @@ function harness() {
     const dialog = new Element(), form = new Element(), fields = new Element(), save = new Element(), reload = new Element();
     const error = new Element(), status = new Element(), person = new Element(), contact = new Element(), discard = new Element();
     const keep = new Element(), drop = new Element(), cancel = new Element(), reason = new Element(), csrf = new Element();
-    csrf.value = 'csrf-test'; form.elements = {reason, csrf_token: csrf}; form.reportValidity = () => true;
+    const carpoolRemarks = new Element(), carpoolFields = new Element(), plate = new Element();
+    form.queries = {'[data-carpool-fields]': carpoolFields, '[data-carpool-plate]': plate};
+    csrf.value = 'csrf-test'; form.elements = {reason, csrf_token: csrf, carpool_remarks: carpoolRemarks}; form.reportValidity = () => true;
     const outbound = new Element(), inbound = new Element(); outbound.dataset.trip = 'to_mmrc'; inbound.dataset.trip = 'from_mmrc';
     const evidence = [new Element(), new Element(), new Element(), new Element()];
     dialog.queries = {'form': form, '[data-transportation-fields]': fields, '[data-transportation-save]': save,
@@ -37,6 +40,7 @@ function harness() {
         '[data-imported="to_mmrc"]': evidence[2], '[data-imported="from_mmrc"]': evidence[3]};
     dialog.showModal = () => { dialog.open = true; }; dialog.close = () => { dialog.open = false; dialog.fire('close'); };
     const filters = new Element(), search = new Element(), clear = new Element(), apply = new Element();
+    let submissions = 0; filters.requestSubmit = () => { submissions++; };
     search.value = 'Test'; filters.elements = {q: search}; filters.queries = {'[data-clear-search]': clear, '[type="submit"]': apply};
     const edit = new Element(); edit.edit = true; edit.dataset.url = '/events/1/transportation/2';
     const feedback = new Element(), page = new Element(); let replacements = 0;
@@ -51,18 +55,19 @@ function harness() {
     class FormData { constructor() { return [['q', search.value], ['direction', 'all'], ['source', 'manual'], ['per_page', '25']]; } }
     class DOMParser { parseFromString() { return {querySelector: () => page}; } }
     class Event { constructor(type) { this.type = type; } }
-    vm.runInNewContext(source, {document, window, fetch, FormData, DOMParser, URLSearchParams, Event});
+    vm.runInNewContext(source, {document, window, fetch, FormData, DOMParser, URLSearchParams, Event, setTimeout, clearTimeout});
     return {dialog, form, fields, save, reload, error, status, person, contact, discard, keep, drop, cancel, reason,
-        outbound, inbound, filters, search, clear, apply, edit, feedback, document, window, requests, queue,
+        outbound, inbound, carpoolRemarks, carpoolFields, plate, filters, search, clear, apply, edit, feedback, document, window, requests, queue,
         replacements: () => replacements,
+        submissions: () => submissions,
         async open() { queue.push(() => json(current())); document.fire('click', {target: edit}); await tick(); },
         select(element, value) { element.value = value; element.fire('change'); }};
 }
 (async () => {
     const h = harness();
-    assert.equal(h.apply.disabled, true);
+    assert.equal(h.clear.hidden, false);
     h.clear.fire('click');
-    assert.equal(h.search.value, ''); assert.equal(h.apply.disabled, false);
+    assert.equal(h.search.value, ''); assert.equal(h.clear.hidden, true); assert.equal(h.submissions(), 1);
     assert.equal(h.requests.length, 0, 'Typing/clearing never fetches per keystroke');
     await h.open();
     assert.match(h.contact.textContent, /test@example.com.*Main/);
@@ -87,7 +92,7 @@ function harness() {
     assert.equal(h.cancel.disabled, true);
     h.dialog.fire('cancel'); assert.equal(h.dialog.open, true);
     const post = h.requests.find(r => r.options.method === 'POST');
-    assert.deepEqual(JSON.parse(post.options.body), {changes: {to_mmrc: 'public_transportation', from_mmrc: null}, expected_revisions: {to_mmrc: 0, from_mmrc: 3}, expected_batch_id: 7, reason: 'Travel change'});
+    assert.deepEqual(JSON.parse(post.options.body), {changes: {to_mmrc: 'public_transportation', from_mmrc: null}, expected_revisions: {to_mmrc: 0, from_mmrc: 3}, expected_batch_id: 7, reason: 'Travel change', carpool_remarks: '', expected_carpool_remarks: ''});
     assert.equal(post.options.headers['X-CSRFToken'], 'csrf-test');
     completePost(json({changed: ['to_mmrc', 'from_mmrc']})); await tick(); await tick();
     assert.equal(h.replacements(), 1); assert.equal(h.dialog.open, false);
@@ -119,5 +124,18 @@ function harness() {
     stale.document.fire('click', {target: stale.edit}); stale.cancel.fire('click');
     completeLoad(json(current())); await tick();
     assert.equal(stale.person.textContent, '', 'Closed editor ignores late responses');
+    const remarks = harness(); await remarks.open();
+    assert.equal(remarks.carpoolFields.hidden, false, 'Carpool details show for a carpool trip');
+    assert.match(remarks.plate.textContent, /ABC 123/);
+    remarks.carpoolRemarks.value = 'Driver: Ana'; remarks.carpoolRemarks.fire('input');
+    assert.equal(remarks.save.disabled, false, 'Remarks-only changes can be saved');
+    remarks.queue.push(() => json({changed: [], remarks_changed: true}));
+    remarks.queue.push(() => ({ok: true, text: async () => '<section>updated</section>'}));
+    remarks.form.fire('submit'); await tick(); await tick();
+    const remarksPost = JSON.parse(remarks.requests.find(r => r.options.method === 'POST').options.body);
+    assert.deepEqual(remarksPost.changes, {});
+    assert.equal(remarksPost.carpool_remarks, 'Driver: Ana');
+    assert.equal(remarksPost.expected_carpool_remarks, '');
+    assert.equal(remarks.feedback.textContent, 'Transportation updated.');
     console.log('PASS: filters, no-op prevention, unsaved changes, both trips/reset, CSRF, duplicate save prevention, preserved URL, refresh retry, uncertain save recovery and stale response');
 })().catch(error => { console.error(error); process.exitCode = 1; });

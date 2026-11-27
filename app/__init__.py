@@ -46,6 +46,8 @@ def create_app(test_config=None):
     app.register_blueprint(transportation_bp)
     from .volunteers import bp as volunteers_bp
     app.register_blueprint(volunteers_bp)
+    from .pre_event import bp as pre_event_bp
+    app.register_blueprint(pre_event_bp)
     from .volunteer_storage import init_app as init_volunteer_storage
     init_volunteer_storage(app)
     from .backup_pages import bp as backups_bp
