@@ -1,0 +1,27 @@
+{% extends "public_bus_base.html" %}
+{% block title %}{{ bus }} Participants · {{ event.name }}{% endblock %}
+{% block content %}
+<a class="bus-back" href="{{ url_for('public_bus.access', event_id=event.id) }}">← Choose another bus</a>
+<header class="bus-roster-heading"><div class="bus-page-heading"><p class="bus-eyebrow">STEP 2 OF 3 · PARTICIPANTS</p><h1>{{ bus }}</h1><p class="bus-description">{{ date }} <span aria-hidden="true">·</span> {{ people|length }} participants</p></div><a class="bus-button bus-primary" href="{{ url_for('public_bus.verify', event_id=event.id, bus=bus, date=date) }}">{{ icon('checkin', 18) }} Verify Bus Embarkation</a></header>
+<div class="bus-stats">{% for key in ['verified', 'not_verified', 'pending'] %}<div class="bus-stat {{ key }}"><span>{{ status_labels[key] }}</span><strong data-status-count="{{ key }}">{{ counts[key] }}</strong></div>{% endfor %}</div>
+<p id="bus-roster-feedback" class="bus-roster-feedback" role="status" aria-live="polite"></p>
+<section class="bus-surface bus-roster" aria-labelledby="passenger-list-title">
+    <div class="bus-roster-toolbar"><h2 id="passenger-list-title">Participant list</h2><label><span class="bus-sr-only">Search participants</span><input id="bus-search" type="search" placeholder="Search a name…" autocomplete="off"></label></div>
+    <ul class="bus-passenger-list">
+    {% for person in people %}<li data-passenger-name="{{ person.name|lower }}" data-participant-id="{{ person.id }}"><span class="bus-person-number">{{ '%02d'|format(loop.index) }}</span><strong>{{ person.name }}</strong><span class="bus-row-actions"><span class="bus-badge {{ person.status }}">{% if person.status == 'verified' %}✓ {% elif person.status == 'not_verified' %}× {% endif %}{{ status_labels[person.status] }}</span><button class="bus-edit-status" type="button" aria-label="Edit status for {{ person.name }}">Edit status</button></span></li>{% endfor %}
+    </ul>
+    <p id="bus-no-matches" class="bus-no-matches" hidden>No participants match that name.</p>
+</section>
+<p class="bus-roster-note">Use Edit status to correct a decision. Pending returns a participant to the verification queue.</p>
+<dialog id="bus-status-dialog" class="bus-status-dialog" aria-labelledby="bus-status-title" aria-describedby="bus-edit-person-name">
+    <form id="bus-status-form" data-bus="{{ bus }}" data-date="{{ date }}">
+        <p class="bus-eyebrow">PARTICIPANT STATUS</p><h2 id="bus-status-title">Edit embarkation status</h2><p id="bus-edit-person-name"></p>
+        <label for="bus-edit-status">Verification status</label><select id="bus-edit-status" required><option value="verified">Verified</option><option value="not_verified">Not verified</option><option value="pending">Pending</option></select>
+        <p class="bus-roster-note">Pending returns this participant to the verification queue.</p>
+        <div id="bus-edit-error" class="bus-error" role="alert" hidden><p></p><a id="bus-edit-reload" href="{{ url_for('public_bus.roster', event_id=event.id, bus=bus, date=date) }}" hidden>Reload participant list</a><a id="bus-edit-unlock" href="{{ url_for('public_bus.access', event_id=event.id) }}" hidden>Enter password again</a></div>
+        <div class="bus-edit-actions"><button id="bus-edit-cancel" class="bus-button bus-secondary" type="button">Cancel</button><button id="bus-edit-save" class="bus-button bus-primary" type="submit">Save changes</button></div>
+    </form>
+</dialog>
+<script type="application/json" id="bus-roster-people">{{ people|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='public_bus_roster.js', v='2') }}" defer></script>{% endblock %}

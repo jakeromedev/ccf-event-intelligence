@@ -1,0 +1,164 @@
+* { box-sizing: border-box; }
+:root { color-scheme: light; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #2b1a1a; background: #fbf7f2; font-synthesis: none; --red: #7a0b0b; --muted: #796a65; --border: #e8dfd6; }
+body { margin: 0; overflow-x: hidden; }
+button, input { font: inherit; }
+button, a { -webkit-tap-highlight-color: transparent; }
+a { color: inherit; }
+button { cursor: pointer; }
+[hidden] { display: none !important; }
+:focus-visible { outline: 3px solid #b87e4a; outline-offset: 4px; }
+.bus-topbar { min-height: 86px; border-bottom: 1px solid var(--border); padding: 16px max(24px, calc((100vw - 1060px) / 2)); display: flex; align-items: center; justify-content: space-between; gap: 20px; background: #fffefa; }
+.bus-brand { display: flex; gap: 12px; align-items: center; text-decoration: none; }
+.bus-brand img { width: 44px; height: 44px; object-fit: contain; }
+.bus-brand > span { font-weight: 800; font-size: 11px; letter-spacing: .12em; color: var(--red); }
+.bus-brand small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; letter-spacing: 0; margin-top: 5px; max-width: 460px; }
+.bus-topbar-label { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.bus-main { width: min(100% - 48px, 1060px); margin: 0 auto; padding: 44px 0 32px; min-height: calc(100svh - 150px); }
+.bus-footer { display: flex; align-items: center; justify-content: center; gap: 6px; padding: 24px; font-size: 11px; color: var(--muted); }
+.bus-eyebrow { color: var(--red); font-weight: 800; font-size: 10px; letter-spacing: .16em; margin: 0 0 14px; }
+h1, h2, p { margin-top: 0; }
+h1 { font-size: clamp(30px, 5vw, 44px); letter-spacing: -.045em; line-height: 1.12; margin-bottom: 12px; }
+.bus-description { font-size: 14px; line-height: 1.7; color: var(--muted); }
+.bus-page-heading { margin-bottom: 30px; }
+.bus-surface { border: 1px solid var(--border); border-radius: 18px; background: white; }
+.bus-symbol { display: inline-flex; align-items: center; justify-content: center; width: 55px; height: 55px; border-radius: 16px; color: var(--red); background: #f8efea; flex-shrink: 0; }
+.bus-button { min-height: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 10px; border: 0; padding: 13px 20px; text-decoration: none; font-weight: 700; font-size: 13px; }
+.bus-primary { background: var(--red); color: white; box-shadow: 0 4px 12px #7a0b0b14; }
+.bus-primary:hover { background: #5e0808; }
+.bus-access { max-width: 470px; margin: 24px auto; padding: 38px; box-shadow: 0 20px 50px #49362608; }
+.bus-access .bus-symbol { margin-bottom: 28px; }
+.bus-access h1 { font-size: 39px; }
+.bus-access-form { display: grid; gap: 12px; margin-top: 28px; }
+.bus-access-form label { font-size: 12px; font-weight: 700; }
+input { border: 1px solid #d9cec6; border-radius: 9px; min-height: 46px; padding: 10px 13px; background: white; color: inherit; min-width: 0; }
+.bus-access-note { display: block; margin-top: 22px; font-size: 11px; color: var(--muted); text-align: center; }
+.bus-error { padding: 14px 18px; border: 1px solid #e6aaa2; background: #fff0ee; color: #8b231d; border-radius: 10px; font-size: 13px; line-height: 1.6; }
+.bus-error p { margin-bottom: 6px; }
+.bus-error a { font-weight: 700; }
+.bus-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+.bus-choice { padding: 24px; text-decoration: none; display: flex; flex-direction: column; transition: box-shadow .2s, transform .2s; }
+.bus-choice:hover { transform: translateY(-3px); box-shadow: 0 12px 30px #49362610; border-color: #ccb8a7; }
+.bus-choice-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.bus-date { font-size: 11px; color: var(--muted); background: #faf7f2; padding: 7px 9px; border-radius: 6px; }
+.bus-choice h2 { font-size: 27px; letter-spacing: -.04em; margin-bottom: 7px; overflow-wrap: anywhere; }
+.bus-choice > p { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+.bus-choice-progress { margin-top: auto; }
+progress { width: 100%; height: 5px; display: block; border: none; appearance: none; border-radius: 10px; overflow: hidden; background: #eee8e0; accent-color: #398469; }
+progress::-webkit-progress-bar { background: #eee8e0; border-radius: 10px; }
+progress::-webkit-progress-value { background: #398469; border-radius: 10px; }
+progress::-moz-progress-bar { background: #398469; border-radius: 10px; }
+.bus-choice-progress span { display: block; font-size: 11px; color: var(--muted); margin-top: 10px; }
+.bus-choice-footer { margin-top: 22px; border-top: 1px solid #f0e9e2; padding-top: 17px; display: flex; align-items: center; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--red); }
+.bus-back { display: inline-block; color: var(--muted); font-size: 12px; text-decoration: none; margin-bottom: 28px; }
+.bus-back:hover { text-decoration: underline; }
+.bus-roster-heading { display: flex; gap: 24px; justify-content: space-between; align-items: center; }
+.bus-roster-heading .bus-page-heading { margin-bottom: 24px; }
+.bus-roster-heading .bus-button { flex-shrink: 0; margin-bottom: 24px; }
+.bus-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 24px; }
+.bus-stat { padding: 20px; background: #fff; border: 1px solid var(--border); border-radius: 12px; }
+.bus-stat span { display: block; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+.bus-stat strong { font-size: 28px; letter-spacing: -.04em; }
+.bus-stat.verified strong { color: #237451; }
+.bus-stat.not_verified strong { color: #a74940; }
+.bus-roster { overflow: hidden; }
+.bus-roster-toolbar { padding: 22px 26px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; gap: 16px; }
+.bus-roster-toolbar h2 { font-size: 15px; margin: 0; }
+.bus-roster-toolbar input { min-height: 38px; font-size: 12px; width: 230px; }
+.bus-passenger-list { list-style: none; padding: 0; margin: 0; }
+.bus-passenger-list li { display: flex; align-items: center; gap: 16px; padding: 19px 26px; border-bottom: 1px solid #f0ebe5; }
+.bus-passenger-list li:last-child { border: 0; }
+.bus-person-number { font-size: 11px; color: #a29188; font-variant-numeric: tabular-nums; min-width: 20px; }
+.bus-passenger-list strong { font-size: 14px; font-weight: 600; flex: 1; overflow-wrap: anywhere; }
+.bus-badge { display: inline-flex; align-items: center; justify-content: center; border-radius: 20px; padding: 6px 11px; font-size: 10px; font-weight: 700; line-height: 1.5; white-space: nowrap; background: #f3efe9; color: #776757; }
+.bus-badge.verified { background: #e8f5ee; color: #216d4e; }
+.bus-badge.not_verified { background: #fcece9; color: #a13c35; }
+.bus-row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 14px; flex-shrink: 0; }
+.bus-edit-status { background: transparent; border: 1px solid var(--border); border-radius: 7px; padding: 8px 10px; min-height: 36px; font-size: 11px; font-weight: 600; color: var(--red); }
+.bus-edit-status:hover { background: #faf2ec; }
+.bus-roster-feedback { color: #267453; font-size: 12px; line-height: 1.6; }
+.bus-roster-feedback:empty { display: none; }
+.bus-status-dialog { width: min(440px, calc(100% - 32px)); max-height: calc(100svh - 40px); overflow-y: auto; padding: 30px; border: 1px solid var(--border); border-radius: 18px; color: #2b1a1a; box-shadow: 0 24px 80px #2b1a1a33; }
+.bus-status-dialog::backdrop { background: #2b1a1a66; }
+.bus-status-dialog h2 { font-size: 24px; letter-spacing: -.035em; margin-bottom: 12px; }
+#bus-edit-person-name { font-weight: 600; font-size: 15px; line-height: 1.5; overflow-wrap: anywhere; }
+.bus-status-dialog label { display: block; font-size: 12px; font-weight: 600; margin: 24px 0 9px; }
+.bus-status-dialog select { width: 100%; min-height: 46px; padding: 10px 12px; font: inherit; color: inherit; background: white; border: 1px solid #d9cec6; border-radius: 9px; }
+.bus-edit-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.bus-secondary { background: #f3efe9; color: var(--muted); }
+.bus-roster-note { font-size: 11px; line-height: 1.7; color: var(--muted); margin-top: 18px; }
+.bus-no-matches { text-align: center; padding: 30px; color: var(--muted); font-size: 13px; }
+.bus-empty { padding: 40px; text-align: center; grid-column: 1 / -1; }
+.bus-empty h2 { margin: 22px 0 10px; }
+.bus-empty p { color: var(--muted); font-size: 14px; }
+.bus-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
+#bus-verification { max-width: 510px; margin: 0 auto; }
+.bus-verify-heading { text-align: center; margin-bottom: 30px; }
+.bus-verify-heading h1 { font-size: 30px; margin-bottom: 9px; }
+.bus-verify-heading > p:last-child { color: var(--muted); font-size: 12px; }
+.bus-progress-summary { text-align: center; font-size: 12px; font-weight: 600; color: #267453; line-height: 1.6; margin-bottom: 8px; }
+.bus-queue-note { text-align: center; font-size: 11px; color: var(--muted); line-height: 1.7; margin-bottom: 24px; }
+.bus-review-saved { text-align: center; font-size: 11px; color: var(--red); margin: -12px 0 24px; }
+.bus-review-progress { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; margin-bottom: 10px; }
+#bus-review-stage > progress { height: 4px; margin-bottom: 24px; }
+.bus-card-stack { position: relative; max-width: 430px; margin: 0 auto 24px; isolation: isolate; }
+.bus-card-stack::before, .bus-card-stack::after { content: ''; position: absolute; inset: 8px 10px -9px; border: 1px solid #dfd1c4; border-radius: 20px; background: #f4ece4; z-index: -1; transform: rotate(2deg); }
+.bus-card-stack::after { inset: 12px 18px -15px; transform: rotate(-3deg); z-index: -2; background: #ede1d6; }
+.bus-swipe-card { position: relative; background: white; border: 1px solid #e2d5c9; border-radius: 20px; box-shadow: 0 15px 40px #4936260d; padding: 24px; min-height: 365px; display: flex; flex-direction: column; touch-action: pan-y; user-select: none; cursor: grab; }
+.bus-swipe-card.is-dragging { cursor: grabbing; }
+.bus-card-top, .bus-card-bottom { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bus-card-top { font-size: 9px; letter-spacing: .1em; color: #a29080; }
+.bus-card-top > span:first-child { display: inline-flex; align-items: center; gap: 8px; color: var(--red); font-weight: 800; font-size: 12px; letter-spacing: 0; }
+.bus-card-person { margin: auto 0; text-align: center; padding: 28px 0; }
+.bus-avatar { display: inline-flex; align-items: center; justify-content: center; width: 78px; height: 78px; border-radius: 50%; background: #f5ece5; color: var(--red); font-size: 26px; font-weight: 700; letter-spacing: -.04em; margin-bottom: 22px; }
+.bus-card-person > p { font-size: 9px; font-weight: 700; letter-spacing: .14em; color: #99887b; margin-bottom: 10px; }
+.bus-card-person h2 { font-size: clamp(24px, 5vw, 33px); line-height: 1.2; letter-spacing: -.04em; margin-bottom: 17px; overflow-wrap: anywhere; }
+.bus-card-bottom { font-size: 10px; color: #a18f82; padding-top: 14px; border-top: 1px solid #f0e9e2; }
+.bus-swipe-stamp { position: absolute; top: 70px; z-index: 1; border: 3px solid; border-radius: 6px; padding: 8px 10px; font-size: 20px; font-weight: 900; background: #fffffff2; pointer-events: none; }
+.bus-stamp-right { color: #218153; left: 20px; transform: rotate(-12deg); opacity: 0; will-change: opacity; }
+.bus-stamp-left { color: #b44035; right: 20px; transform: rotate(12deg); opacity: 0; will-change: opacity; }
+.bus-swipe-card { will-change: transform, opacity; backface-visibility: hidden; }
+.bus-swipe-card.bus-card-ghost { position: absolute; top: 0; left: 0; z-index: 2; pointer-events: none; outline: none; cursor: default; }
+.bus-swipe-help { text-align: center; color: var(--muted); font-size: 11px; margin: 26px 0 20px; }
+.bus-decision-buttons { display: flex; justify-content: center; gap: 24px; }
+.bus-decision { border: 1px solid; border-radius: 15px; padding: 15px 22px; display: flex; gap: 10px; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; min-width: 160px; min-height: 58px; }
+.bus-no { color: #ad453c; background: #fff5f2; border-color: #f0d0c8; }
+.bus-yes { color: #fff; background: #267453; border-color: #267453; box-shadow: 0 6px 16px #26745320; }
+.bus-no:hover { background: #fce7e2; }
+.bus-yes:hover { background: #1a5c40; }
+button:disabled { opacity: .5; cursor: default; }
+.bus-text-button { display: block; margin: 24px auto 0; border: none; background: transparent; color: var(--muted); padding: 8px; font-size: 11px; }
+.bus-save-status { text-align: center; font-size: 11px; color: #267453; min-height: 18px; line-height: 1.6; margin: 16px 0; }
+.bus-complete { text-align: center; padding: 36px 24px; }
+.bus-complete-icon { display: inline-flex; align-items: center; justify-content: center; width: 70px; height: 70px; background: #e8f5ee; color: #267453; border-radius: 50%; font-size: 32px; margin-bottom: 26px; }
+.bus-complete h2 { font-size: 30px; letter-spacing: -.04em; }
+.bus-complete > p:not(.bus-eyebrow) { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+.bus-complete .bus-back { display: block; margin: 24px 0 0; }
+@media (max-width: 600px) {
+    .bus-topbar { min-height: 76px; padding: 14px 20px; }
+    .bus-topbar-label { display: none; }
+    .bus-brand small { max-width: 250px; font-size: 11px; line-height: 1.4; }
+    .bus-main { width: calc(100% - 36px); padding-top: 28px; }
+    .bus-access { padding: 28px; margin-top: 8px; }
+    .bus-access h1 { font-size: 34px; }
+    .bus-grid { grid-template-columns: 1fr; gap: 14px; }
+    .bus-choice { padding: 22px; }
+    .bus-roster-heading { display: block; }
+    .bus-roster-heading .bus-button { width: 100%; }
+    .bus-stats { gap: 8px; }
+    .bus-stat { padding: 15px 12px; }
+    .bus-stat span { font-size: 10px; }
+    .bus-stat strong { font-size: 24px; }
+    .bus-roster-toolbar { padding: 18px; flex-wrap: wrap; }
+    .bus-roster-toolbar label, .bus-roster-toolbar input { width: 100%; }
+    .bus-passenger-list li { gap: 10px; padding: 17px 15px; }
+    .bus-passenger-list strong { font-size: 12px; }
+    .bus-row-actions { flex-direction: column; align-items: flex-end; gap: 6px; }
+    .bus-edit-status { font-size: 10px; min-height: 32px; padding: 6px 9px; }
+    .bus-person-number { min-width: 17px; font-size: 10px; }
+    .bus-badge { font-size: 9px; padding: 5px 8px; }
+    .bus-verify-heading { margin-bottom: 22px; }
+    .bus-swipe-card { padding: 20px; min-height: 335px; }
+    .bus-decision-buttons { gap: 12px; }
+    .bus-decision { min-width: 0; flex: 1; padding: 14px 10px; }
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }

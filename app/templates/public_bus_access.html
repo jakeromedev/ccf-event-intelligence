@@ -1,0 +1,18 @@
+{% extends "public_bus_base.html" %}
+{% block title %}Bus Verification Access · {{ event.name }}{% endblock %}
+{% block content %}
+<section class="bus-access bus-surface">
+    <span class="bus-symbol">{{ icon('bus', 32) }}</span>
+    <p class="bus-eyebrow">WELCOME ABOARD</p>
+    <h1>Every name.<br>Every passenger.</h1>
+    <p class="bus-description">Enter the shared bus verification password to choose your bus and check participants.</p>
+    <form method="post" class="bus-access-form">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <label for="bus-password">Bus verification password</label>
+        <input id="bus-password" type="password" name="password" maxlength="128" autocomplete="current-password" required autofocus>
+        {% if password_error %}<p class="bus-error" role="alert">{{ password_error }}</p>{% endif %}
+        <button class="bus-button bus-primary" type="submit">Continue to buses {{ icon('arrow', 18) }}</button>
+    </form>
+    <small class="bus-access-note">This browser remembers access for seven days.</small>
+</section>
+{% endblock %}

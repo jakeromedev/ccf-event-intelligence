@@ -715,6 +715,11 @@ def init_app(app) -> None:
             "operations.liveness",
             "operations.readiness",
             "public_dashboard.event_dashboard",
+            "public_bus.access",
+            "public_bus.roster",
+            "public_bus.verify",
+            "public_bus.save_verification",
+            "public_bus.edit_status",
         }:
             return None
         if current_user.is_authenticated:

@@ -15,6 +15,7 @@ from .auth import (
     can_edit_attestation_verification,
     can_edit_facebook_group_membership,
     can_edit_registrant_remarks,
+    can_manage_transportation,
     can_view_admin_tables,
     can_view_registrations,
     event_mutation_required,
@@ -44,6 +45,7 @@ from .admin_tables import (
     resolve_batch_scope,
 )
 from .db import get_db
+from .bus_embarkation_import import BusEmbarkationError, MAX_BYTES, import_bus_embarkations
 from .attestation_resubmissions import (
     AttestationResubmissionError, import_attestation_resubmissions,
 )
@@ -1878,6 +1880,16 @@ def event_imports(event_id):
         ).fetchall()
         for issue in issue_counts:
             issue_totals[issue["severity"]] += issue["count"]
+    bus_report = None
+    bus_report_id = request.args.get("bus_import", type=int)
+    if bus_report_id:
+        stored_bus_report = db.execute(
+            "SELECT filename, report_json FROM bus_embarkation_imports WHERE id = ? AND event_id = ?",
+            (bus_report_id, event_id),
+        ).fetchone()
+        if stored_bus_report:
+            bus_report = json.loads(stored_bus_report["report_json"])
+            bus_report["filename"] = stored_bus_report["filename"]
     resubmission_report = None
     report_id = request.args.get("attestation_import", type=int)
     if report_id:
@@ -1890,6 +1902,12 @@ def event_imports(event_id):
             resubmission_report["filename"] = stored_report["filename"]
     return render_template(
         "imports.html",
+        bus_import_allowed=can_manage_transportation(),
+        bus_report=bus_report,
+        bus_import_history=db.execute(
+            "SELECT id, filename, created_at FROM bus_embarkation_imports "
+            "WHERE event_id = ? ORDER BY id DESC LIMIT 5", (event_id,),
+        ).fetchall(),
         attestation_import_allowed=can_edit_attestation_verification(),
         resubmission_report=resubmission_report,
         attestation_import_history=db.execute(
@@ -1908,6 +1926,78 @@ def event_imports(event_id):
             current_user.is_authenticated and current_user.is_admin
         ),
     )
+
+
+@bp.post("/events/<int:event_id>/imports/bus-embarkation")
+@import_mutation_required
+def upload_bus_embarkation(event_id):
+    if not can_manage_transportation():
+        abort(403)
+    get_event_or_404(event_id)
+    db = get_db()
+    upload = request.files.get("bus_file")
+    destination = url_for("dashboard.event_imports", event_id=event_id)
+    try:
+        if upload is None or not upload.filename:
+            raise BusEmbarkationError("Choose a bus embarkation CSV file.")
+        import_id, report = import_bus_embarkations(
+            db, event_id, upload.read(MAX_BYTES + 1), upload.filename, current_user.id,
+        )
+        db.commit()
+    except BusEmbarkationError as exc:
+        db.rollback()
+        flash(str(exc), "error")
+        return redirect(destination + "#bus-embarkation")
+    except SQLAlchemyError:
+        db.rollback()
+        current_app.logger.exception("bus_embarkation_import_failed")
+        flash("The bus embarkation import could not be saved. No changes were saved.", "error")
+        return redirect(destination + "#bus-embarkation")
+    flash("Bus embarkation import complete: {imported} imported, {updated} updated, "
+          "{unchanged} unchanged, {skipped} skipped.".format(**report["counts"]), "success")
+    return redirect(url_for("dashboard.event_imports", event_id=event_id, bus_import=import_id)
+                    + "#bus-embarkation")
+
+
+@bp.post("/events/<int:event_id>/imports/bus-embarkation/public-access")
+@import_mutation_required
+def update_public_bus_access(event_id):
+    if not can_manage_transportation():
+        abort(403)
+    get_event_or_404(event_id)
+    destination = url_for("dashboard.event_imports", event_id=event_id) + "#bus-embarkation"
+    password = request.form.get("public_bus_password", "")
+    confirmation = request.form.get("public_bus_password_confirmation", "")
+    disable = request.form.get("disable_public_bus") == "1"
+    error = None
+    if disable and password:
+        error = "Choose either a new password or disable public bus verification."
+    elif password:
+        if len(password) > 128:
+            error = "The bus verification password must be 128 characters or fewer."
+        if not error and password != confirmation:
+            error = "The bus verification passwords must match."
+    elif not disable:
+        error = "Enter a new shared password."
+    if error:
+        flash(error, "error")
+        return redirect(destination)
+    db = get_db()
+    try:
+        db.lock_event(event_id)
+        db.execute(
+            "UPDATE events SET public_bus_password_hash = ?, "
+            "public_bus_access_version = public_bus_access_version + 1 WHERE id = ?",
+            (None if disable else hash_password(password), event_id),
+        )
+        db.commit()
+    except SQLAlchemyError:
+        db.rollback()
+        flash("Bus verification access could not be saved. Please try again.", "error")
+        return redirect(destination)
+    flash("Public bus verification {}. Previous browser access has been revoked.".format(
+        "disabled" if disable else "password saved"), "success")
+    return redirect(destination)
 
 
 @bp.post("/events/<int:event_id>/imports/attestation-resubmissions")

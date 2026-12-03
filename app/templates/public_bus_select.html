@@ -1,0 +1,16 @@
+{% extends "public_bus_base.html" %}
+{% block content %}
+<div class="bus-page-heading"><p class="bus-eyebrow">STEP 1 OF 3 · SELECT</p><h1>Choose your bus.</h1><p class="bus-description">Open a passenger list to start verifying embarkation.</p></div>
+<div class="bus-grid">
+{% for group in groups %}
+    <a class="bus-choice bus-surface" href="{{ url_for('public_bus.roster', event_id=event.id, bus=group.bus_name, date=group.embarkation_date) }}">
+        <div class="bus-choice-top"><span class="bus-symbol">{{ icon('bus', 27) }}</span><span class="bus-date">{{ group.embarkation_date }}</span></div>
+        <h2>{{ group.bus_name }}</h2><p>{{ group.total }} participant{{ 's' if group.total != 1 else '' }}</p>
+        <div class="bus-choice-progress"><progress value="{{ group.verified }}" max="{{ group.total }}" aria-label="Verified participants"></progress><span>{{ group.verified }} of {{ group.total }} verified</span></div>
+        <div class="bus-choice-footer">View participants {{ icon('arrow', 18) }}</div>
+    </a>
+{% else %}
+    <div class="bus-empty bus-surface"><span class="bus-symbol">{{ icon('bus', 32) }}</span><h2>No buses yet</h2><p>Bus lists will appear after an event operator imports the bus embarkation CSV.</p></div>
+{% endfor %}
+</div>
+{% endblock %}

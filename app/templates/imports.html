@@ -64,6 +64,57 @@
     </div>
 </form>
 
+<section class="panel import-validation-panel attestation-resubmission-panel" id="bus-embarkation" aria-labelledby="bus-embarkation-title">
+    <header class="imports-section-heading">
+        <div><h2 id="bus-embarkation-title">Bus Embarkation</h2><p>Upload the event bus registrants export to record bus assignments and boarding times.</p></div>
+        <span class="attestation-resubmission-tag">Single CSV upload</span>
+    </header>
+    <div class="attestation-resubmission-body">
+        <div class="attestation-resubmission-layout">
+        {% if bus_import_allowed and import_mutations_allowed and active_batch %}
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('dashboard.upload_bus_embarkation', event_id=event.id) }}" class="attestation-resubmission-upload" id="bus-embarkation-form">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <label class="attestation-resubmission-picker" for="bus-embarkation-file">
+                <span class="attestation-resubmission-file-heading">{{ icon('imports', 24) }}<span><strong>Choose your bus embarkation export</strong><small>CSV file · 5 MB · 5,000 rows</small></span></span>
+                <input id="bus-embarkation-file" type="file" name="bus_file" accept=".csv,text/csv" aria-describedby="bus-embarkation-help" required>
+            </label>
+            <div class="attestation-resubmission-actions"><small id="bus-embarkation-help">Use the <strong>event_bus_registrants</strong> export.</small><button class="button primary" type="submit">{{ icon('imports', 16) }} Import Bus Embarkation</button></div>
+        </form>
+        {% else %}<div class="attestation-resubmission-unavailable">{{ icon('info', 22) }}<div><strong>Upload unavailable</strong><p>An active registration import and permission to import and manage transportation are required.</p></div></div>{% endif %}
+        <aside class="attestation-resubmission-guide"><h3>CSV format and matching</h3><ul><li>Include Id, Event Slug, Embarkation Date, Bus Name, Registration Code, Ticket Code, Check-in Datetime, and the remaining export columns.</li><li>Registration and ticket codes match participants in this Event's active import. Unmatched or ambiguous rows are skipped.</li><li>Repeated uploads update records by export Id. Blank check-in times indicate no recorded boarding.</li><li>Dates use YYYY-MM-DD; check-in times use “December 05, 2025 5:01 AM” in Manila time.</li></ul></aside>
+        </div>
+        {% if bus_import_allowed and import_mutations_allowed %}
+        <section class="bus-public-settings" aria-labelledby="bus-public-access-title">
+            <div class="bus-public-settings-heading"><div><h3 id="bus-public-access-title">{{ icon('lock', 18) }} Public bus verification</h3><p>Share a password-protected link so bus coordinators can verify passengers without an operator account.</p></div><span class="batch-status {{ 'active' if event.public_bus_password_hash else 'inactive' }}">{{ 'Enabled' if event.public_bus_password_hash else 'Not configured' }}</span></div>
+            {% if event.public_bus_password_hash %}
+            <div class="bus-public-share"><a href="{{ url_for('public_bus.access', event_id=event.id, _external=true) }}" target="_blank" rel="noopener">{{ url_for('public_bus.access', event_id=event.id, _external=true) }}</a><div><a class="button secondary compact" href="{{ url_for('public_bus.access', event_id=event.id) }}" target="_blank" rel="noopener">Open verification</a><button class="button secondary compact" type="button" data-bus-copy-link="{{ url_for('public_bus.access', event_id=event.id, _external=true) }}">Copy link</button></div><small data-bus-copy-status role="status"></small></div>
+            {% endif %}
+            <form method="post" action="{{ url_for('dashboard.update_public_bus_access', event_id=event.id) }}" class="bus-public-access-form">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                <div class="bus-public-passwords">
+                    <label class="dashboard-config-field"><span>{{ 'New shared password' if event.public_bus_password_hash else 'Shared password' }}</span><span class="dashboard-config-password"><input type="password" name="public_bus_password" maxlength="128" autocomplete="new-password" placeholder="Enter a shared password"><button type="button" data-bus-password-toggle>Show</button></span></label>
+                    <label class="dashboard-config-field"><span>Confirm password</span><span class="dashboard-config-password"><input type="password" name="public_bus_password_confirmation" maxlength="128" autocomplete="new-password" placeholder="Repeat the new password"><button type="button" data-bus-password-toggle>Show</button></span></label>
+                </div>
+                {% if event.public_bus_password_hash %}<label class="bus-public-disable"><input type="checkbox" name="disable_public_bus" value="1"> Disable public bus verification and revoke browser access</label>{% endif %}
+                <button class="button primary" type="submit">Save verification access</button>
+            </form>
+        </section>
+        {% endif %}
+        {% if bus_report %}
+        <section class="attestation-resubmission-results" aria-labelledby="bus-results-title">
+            <header><div><h3 id="bus-results-title">Bus embarkation import results</h3><p>{{ bus_report.filename }}</p></div></header>
+            <div class="attestation-resubmission-totals">{% for key, label in [('imported', 'Imported'), ('updated', 'Updated'), ('unchanged', 'Unchanged'), ('skipped', 'Skipped')] %}<div><span>{{ label }}</span><strong>{{ bus_report.counts[key]|number }}</strong></div>{% endfor %}</div>
+            <div class="table-wrap attestation-resubmission-table" tabindex="0" role="region" aria-label="Bus embarkation import results"><table><thead><tr><th>CSV row</th><th>Registrant</th><th>Bus</th><th>Embarkation date</th><th>Check-in (Manila)</th><th>Result</th></tr></thead><tbody>
+            {% for row in bus_report.rows %}<tr><td>{{ row.row }}</td><td>{{ row.name or 'Not provided' }}</td><td>{{ row.bus }}</td><td>{{ row.date }}</td><td>{{ row.checkin or 'Not recorded' }}</td><td>{{ row.status|title }}{% if row.reason %} — {{ row.reason }}{% endif %}</td></tr>{% endfor %}
+            </tbody></table></div>
+        </section>
+        {% endif %}
+        {% if bus_import_history %}<details class="attestation-resubmission-history"><summary>Recent bus embarkation uploads <span>{{ bus_import_history|length }}</span></summary><ul>
+            {% for upload in bus_import_history %}<li><a href="{{ url_for('dashboard.event_imports', event_id=event.id, bus_import=upload.id) }}#bus-embarkation"><span>{{ icon('document', 16) }}<strong>{{ upload.filename }}</strong></span><small>{{ upload.created_at|datetime_short }}</small></a></li>{% endfor %}
+        </ul></details>{% endif %}
+    </div>
+</section>
+
 <section class="panel import-validation-panel attestation-resubmission-panel" id="attestation-resubmissions" aria-labelledby="attestation-resubmission-title">
     <header class="imports-section-heading">
         <div class="attestation-resubmission-heading"><span class="attestation-resubmission-icon">{{ icon('document', 22) }}</span><div><h2 id="attestation-resubmission-title">Resubmitted Attestation Forms</h2><p>Send updated forms to Registration for review.</p></div></div>
@@ -319,6 +370,29 @@
 const slots = [...document.querySelectorAll('[data-upload-slot]')];
 const button = document.getElementById('validate-button');
 const attestationUploadForm = document.getElementById('attestation-resubmission-form');
+const busUploadForm = document.getElementById('bus-embarkation-form');
+document.querySelectorAll('[data-bus-password-toggle]').forEach(toggle => {
+    toggle.addEventListener('click', () => {
+        const input = toggle.parentElement.querySelector('input');
+        input.type = input.type === 'password' ? 'text' : 'password';
+        toggle.textContent = input.type === 'password' ? 'Show' : 'Hide';
+    });
+});
+document.querySelector('[data-bus-copy-link]')?.addEventListener('click', async event => {
+    const feedback = document.querySelector('[data-bus-copy-status]');
+    try {
+        await navigator.clipboard.writeText(event.currentTarget.dataset.busCopyLink);
+        feedback.textContent = 'Verification link copied.';
+    } catch {
+        feedback.textContent = 'Select and copy the verification link above.';
+    }
+});
+busUploadForm?.addEventListener('submit', () => {
+    const submit = busUploadForm.querySelector('button[type="submit"]');
+    submit.disabled = true;
+    submit.textContent = 'Importing bus embarkation…';
+    busUploadForm.setAttribute('aria-busy', 'true');
+});
 attestationUploadForm?.addEventListener('submit', () => {
     const submit = attestationUploadForm.querySelector('button[type="submit"]');
     submit.disabled = true;

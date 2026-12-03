@@ -1,0 +1,20 @@
+{% from "_icons.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <meta name="csrf-token" content="{{ csrf_token() }}">
+    <meta name="theme-color" content="#7a0b0b">
+    <title>{% block title %}Bus Embarkation · {{ event.name }}{% endblock %}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='public_bus.css', v='6') }}">
+</head>
+<body>
+    <header class="bus-topbar"><a class="bus-brand" href="{{ url_for('public_bus.access', event_id=event.id) }}"><img src="{{ url_for('static', filename='b1g-logo-circle.png') }}" alt="B1G"><span>BUS EMBARKATION<small>{{ event.name }}</small></span></a><span class="bus-topbar-label">Participant verification</span></header>
+    <main class="bus-main">{% block content %}{% endblock %}</main>
+    <footer class="bus-footer">{{ icon('lock', 13) }} Password-protected event access</footer>
+    <script src="{{ url_for('static', filename='public_bus_navigation.js', v='1') }}" defer></script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

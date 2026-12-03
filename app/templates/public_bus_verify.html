@@ -1,0 +1,34 @@
+{% extends "public_bus_base.html" %}
+{% block title %}Verify {{ bus }} · {{ event.name }}{% endblock %}
+{% block content %}
+<div id="bus-verification" data-bus="{{ bus }}" data-date="{{ date }}">
+    <a class="bus-back" href="{{ url_for('public_bus.roster', event_id=event.id, bus=bus, date=date) }}">← Back to participant list</a>
+    <div class="bus-verify-heading"><p class="bus-eyebrow">STEP 3 OF 3 · VERIFY</p><h1>{{ bus }}</h1><p>{{ date }}</p></div>
+    <p class="bus-progress-summary" id="bus-roster-counts"></p>
+    <p class="bus-queue-note">{% if review_all %}Reviewing all participants, including saved decisions.{% elif people %}Continuing with {{ people|length }} pending participant{{ 's' if people|length != 1 else '' }}. Your saved decisions are kept.{% else %}All participants already have saved decisions.{% endif %}</p>
+    {% if people and not review_all and (roster_summary.counts.verified or roster_summary.counts.not_verified) %}<p class="bus-review-saved"><a href="{{ url_for('public_bus.verify', event_id=event.id, bus=bus, date=date, review=1) }}">Review saved decisions</a></p>{% endif %}
+    <noscript><p class="bus-error">Enable JavaScript to use swipe verification.</p></noscript>
+    <div id="bus-review-stage" hidden>
+        <div class="bus-review-progress"><span id="bus-card-position"></span><span id="bus-saved-count">0 decisions saved</span></div>
+        <progress id="bus-review-progress" value="0" max="{{ people|length }}" aria-label="Participants reviewed this round"></progress>
+        <div class="bus-card-stack">
+            <article class="bus-swipe-card" id="bus-swipe-card" tabindex="0" aria-describedby="bus-swipe-help">
+                <span class="bus-swipe-stamp bus-stamp-left" aria-hidden="true">NOT VERIFIED</span><span class="bus-swipe-stamp bus-stamp-right" aria-hidden="true">VERIFIED</span>
+                <div class="bus-card-top"><span>{{ icon('bus', 21) }} {{ bus }}</span><span>EMBARKATION</span></div>
+                <div class="bus-card-person"><span class="bus-avatar" id="bus-initials" aria-hidden="true"></span><p>PARTICIPANT NAME</p><h2 id="bus-person-name"></h2><span id="bus-current-status" class="bus-badge pending"></span></div>
+                <div class="bus-card-bottom"><span>← Not verified</span><span>Verified →</span></div>
+            </article>
+        </div>
+        <p id="bus-swipe-help" class="bus-swipe-help">Swipe right to verify. Swipe left if not verified.</p>
+        <div class="bus-decision-buttons"><button class="bus-decision bus-no" type="button" data-decision="not_verified">{{ icon('close', 26) }}<span>Not verified</span></button><button class="bus-decision bus-yes" type="button" data-decision="verified">{{ icon('checkin', 26) }}<span>Verified</span></button></div>
+        <button id="bus-previous" class="bus-text-button" type="button" disabled>← Previous participant</button>
+    </div>
+    <div id="bus-complete" class="bus-surface bus-complete" hidden><span class="bus-complete-icon">✓</span><p class="bus-eyebrow">DECISIONS SAVED</p><h2>All names reviewed.</h2><p id="bus-complete-summary"></p><a class="bus-button bus-primary" href="{{ url_for('public_bus.roster', event_id=event.id, bus=bus, date=date) }}">View participant list {{ icon('arrow', 18) }}</a><a class="bus-back" href="{{ url_for('public_bus.verify', event_id=event.id, bus=bus, date=date, review=1) }}">Review saved decisions</a><a class="bus-back" href="{{ url_for('public_bus.access', event_id=event.id) }}">Choose another bus</a></div>
+    <div id="bus-finishing" class="bus-surface bus-complete" role="status" hidden><h2>Saving final decision…</h2><p>Please wait for confirmation.</p></div>
+    <p id="bus-save-status" class="bus-save-status" role="status" aria-live="polite"></p>
+    <div id="bus-save-error" class="bus-error" role="alert" hidden><p></p><a id="bus-reload" href="{{ url_for('public_bus.roster', event_id=event.id, bus=bus, date=date) }}" hidden>Reload participant list</a><a id="bus-unlock" href="{{ url_for('public_bus.access', event_id=event.id) }}" hidden>Enter password again</a></div>
+    <script type="application/json" id="bus-people">{{ people|tojson }}</script>
+    <script type="application/json" id="bus-roster-summary">{{ roster_summary|tojson }}</script>
+</div>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='public_bus_verify.js', v='5') }}" defer></script>{% endblock %}

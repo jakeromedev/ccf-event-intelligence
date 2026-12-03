@@ -135,6 +135,42 @@ To rebuild derived curation for a historical batch or Event:
 .venv/bin/python scripts/rebuild_curation.py --event-id 3
 ```
 
+## Bus embarkation imports
+
+The **Imports** page also accepts the **event_bus_registrants CSV** under
+**Bus Embarkation** (UTF-8, up to 5 MB / 5,000 rows). Upload the full export,
+including Id, Event Slug, Embarkation Date, Bus Name, Registration Code,
+Ticket Code, and Check-in Datetime. The source Event Slug must match the active
+registration import. Registration and ticket codes match participants; missing
+or conflicting matches and invalid rows appear as skipped in the results.
+Bus records are saved by Event and export Id, so repeated uploads are unchanged
+or update existing records. Boarding times are interpreted in Manila time;
+blank times indicate no recorded boarding. Recent uploads and their row results
+remain available on Imports. Approved import operators with transportation
+permissions can upload. Apply `.venv/bin/alembic upgrade head` before use.
+
+Under **Public bus verification** in the same section, set or change the shared
+password and copy the public verification link. This password is separate from
+the public dashboard password; changing or disabling it revokes remembered
+browser access. The public flow is **Choose bus → Participant list → Verify Bus
+Embarkation**. Buses are grouped by bus name and embarkation date from imported
+records. The roster shows full names and Pending, Verified, or Not verified.
+Swipe right (or choose **Verified**) to verify; swipe left (or choose **Not
+verified**) otherwise. Decisions save immediately, and **Previous participant**
+lets coordinators correct a decision. Existing uploaded check-in times do not
+automatically verify anyone. Repeated identical imports retain verification;
+moving a participant to another bus or date resets that record to Pending.
+Reopening verification resumes only Pending participants and shows the bus's
+saved totals. A fully reviewed bus opens its completion summary; choose
+**Review saved decisions** to revisit earlier choices. Returning with browser
+Back or Forward refreshes saved statuses. Simultaneous or outdated edits require
+reloading the roster before continuing.
+
+The participant list also offers **Edit status** for each person. Choose
+Verified, Not verified, or Pending and save; badges and bus totals update in
+place. Pending returns the person to the verification queue. These corrections
+use the same shared-password access, revision checks, and decision history.
+
 ## Pre-Event check-ins
 
 Open an event and select **Pre-Event** in the sidebar. Upload a Generated Tickets

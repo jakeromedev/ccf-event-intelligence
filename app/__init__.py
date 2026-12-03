@@ -35,6 +35,8 @@ def create_app(test_config=None):
     init_operations_app(app)
     app.register_blueprint(auth_bp)
     app.register_blueprint(public_dashboard_bp)
+    from .public_bus import bp as public_bus_bp
+    app.register_blueprint(public_bus_bp)
     # Register the authentication guard before global CSRF validation so an
     # unauthenticated POST is redirected to login instead of leaking a CSRF error.
     init_auth_app(app)

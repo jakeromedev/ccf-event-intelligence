@@ -188,6 +188,10 @@ class Event(Base):
     event_date: Mapped[Optional[object]] = mapped_column(Date)
     participant_target: Mapped[Optional[int]] = mapped_column(Integer)
     public_dashboard_password_hash: Mapped[Optional[str]] = mapped_column(String(512))
+    public_bus_password_hash: Mapped[Optional[str]] = mapped_column(String(512))
+    public_bus_access_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, server_default=text("1")
+    )
     public_dashboard_access_version: Mapped[int] = mapped_column(
         Integer, nullable=False, server_default=text("1")
     )
@@ -563,6 +567,61 @@ class AttestationVerification(Base):
     updated_by: Mapped[Optional[User]] = relationship(
         foreign_keys=[updated_by_user_id]
     )
+
+
+class BusEmbarkationImport(Base):
+    __tablename__ = "bus_embarkation_imports"
+    __table_args__ = (MYSQL_TABLE_OPTIONS,)
+
+    id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("events.id", ondelete="CASCADE"))
+    filename: Mapped[str] = mapped_column(String(255))
+    report_json: Mapped[str] = mapped_column(LONG_TEXT)
+    created_by_user_id: Mapped[Optional[int]] = mapped_column(
+        ID_TYPE, ForeignKey("users.id", ondelete="SET NULL")
+    )
+    created_at: Mapped[object] = mapped_column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
+
+
+class BusEmbarkation(Base):
+    __tablename__ = "bus_embarkations"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["event_id", "attestation_participant_id"],
+            ["attestation_participants.event_id", "attestation_participants.id"], ondelete="CASCADE",
+        ),
+        UniqueConstraint("event_id", "source_id", name="uq_bus_embarkation_source"),
+        CheckConstraint("verification_status IN ('pending','verified','not_verified')",
+                        name="ck_bus_embarkation_verification_status"),
+        MYSQL_TABLE_OPTIONS,
+    )
+
+    id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
+    event_id: Mapped[int] = mapped_column(ID_TYPE)
+    source_id: Mapped[str] = mapped_column(String(100))
+    attestation_participant_id: Mapped[int] = mapped_column(ID_TYPE)
+    import_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("bus_embarkation_imports.id", ondelete="CASCADE"))
+    embarkation_date: Mapped[object] = mapped_column(Date)
+    bus_name: Mapped[str] = mapped_column(String(255))
+    checked_in_at: Mapped[Optional[object]] = mapped_column(DateTime)
+    source_data_json: Mapped[str] = mapped_column(LONG_TEXT)
+    verification_status: Mapped[str] = mapped_column(String(16), server_default=text("'pending'"))
+    verification_revision: Mapped[int] = mapped_column(Integer, server_default=text("0"))
+    verified_at: Mapped[Optional[object]] = mapped_column(DateTime)
+
+
+class BusEmbarkationVerificationHistory(Base):
+    __tablename__ = "bus_embarkation_verification_history"
+    __table_args__ = (MYSQL_TABLE_OPTIONS,)
+
+    id: Mapped[int] = mapped_column(ID_TYPE, primary_key=True, autoincrement=True)
+    embarkation_id: Mapped[int] = mapped_column(ID_TYPE, ForeignKey("bus_embarkations.id", ondelete="CASCADE"))
+    previous_status: Mapped[str] = mapped_column(String(16))
+    new_status: Mapped[str] = mapped_column(String(16))
+    revision: Mapped[int] = mapped_column(Integer)
+    source: Mapped[str] = mapped_column(String(16))
+    access_version: Mapped[Optional[int]] = mapped_column(Integer)
+    created_at: Mapped[object] = mapped_column(DateTime, server_default=text("CURRENT_TIMESTAMP"))
 
 
 class AttestationResubmissionImport(Base):
