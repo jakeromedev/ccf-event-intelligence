@@ -134,7 +134,7 @@
         const words = person.name.trim().split(/\s+/);
         document.getElementById('bus-initials').textContent = (Array.from(words[0])[0] + (words.length > 1 ? Array.from(words[words.length - 1])[0] : '')).toLocaleUpperCase();
         const badge = document.getElementById('bus-current-status');
-        badge.textContent = `Current status: ${labels[person.status]}`;
+        badge.textContent = labels[person.status];
         badge.className = `bus-badge ${person.status}`;
         controls();
         if (enter && !reducedMotion.matches) {
