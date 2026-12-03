@@ -1531,9 +1531,10 @@ class EventIntegrationTests(unittest.TestCase):
                 """,
                 (batch_id,),
             ).fetchone()[0]
+            insert = "INSERT IGNORE" if db.is_mysql else "INSERT OR IGNORE"
             db.execute(
-                """
-                INSERT OR IGNORE INTO curated_registrant_satellites (
+                f"""
+                {insert} INTO curated_registrant_satellites (
                     event_id, batch_id, curated_registrant_id, satellite_id
                 ) VALUES (?, ?, ?, ?)
                 """,

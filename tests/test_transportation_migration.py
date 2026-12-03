@@ -36,10 +36,15 @@ class TransportationMigrationTests(unittest.TestCase):
                 db.execute(text("""INSERT INTO participant_transportation
                     (event_id, attestation_participant_id, direction, mode, revision)
                     VALUES (1, 1, 'to_mmrc', 'bus', 1)"""))
-            command.downgrade(config, "e9b4d7a2f603")
-            self.assertNotIn("participant_transportation", inspect(engine).get_table_names())
-            with engine.connect() as db:
-                self.assertEqual("Existing", db.execute(text("SELECT name FROM events WHERE id = 1")).scalar_one())
+            try:
+                command.downgrade(config, "e9b4d7a2f603")
+                self.assertNotIn("participant_transportation", inspect(engine).get_table_names())
+                with engine.connect() as db:
+                    self.assertEqual("Existing", db.execute(text("SELECT name FROM events WHERE id = 1")).scalar_one())
+            finally:
+                # Restore the shared test database before later fixtures and
+                # the workflow's production readiness checks use it again.
+                command.upgrade(config, "head")
 
     def test_upgrade_constraints_metadata_and_downgrade_preserve_existing_data(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict("os.environ", {"DATABASE_URL": ""}):

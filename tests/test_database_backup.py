@@ -113,8 +113,14 @@ class DatabaseBackupTests(unittest.TestCase):
                 data = dump.read()
             with engine.begin() as conn:
                 conn.execute(text('CREATE TABLE unexpected_table (id INTEGER PRIMARY KEY)'))
-            with self.assertRaisesRegex(BackupError, 'schema version'):
-                restore_backup(engine, io.BytesIO(data))
+            try:
+                with self.assertRaisesRegex(BackupError, 'schema version'):
+                    restore_backup(engine, io.BytesIO(data))
+            finally:
+                # MySQL tests share a disposable database across fixtures.
+                # This deliberately unmodeled table is not dropped by Base.
+                with engine.begin() as conn:
+                    conn.execute(text('DROP TABLE unexpected_table'))
 
     def test_constraint_failure_rolls_back_deletions_and_inserts(self):
         with self.app.app_context():
